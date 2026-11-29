@@ -4,52 +4,52 @@ require_once "../includes/auth.php";
 require_once "../config/database.php";
 
 wajibRole("penyewa");
-
 date_default_timezone_set("Asia/Jakarta");
 
-// Pastikan halaman hanya menerima data dari form
 if ($_SERVER["REQUEST_METHOD"] !== "POST") {
     header("Location: ../penyewa/form_pemesanan.php");
     exit;
 }
 
-// Ambil data dari form
-$id_user = (int) $_SESSION["id_user"];
-$id_sepeda = (int) ($_POST["id_sepeda"] ?? 0);
+$id_user = (int)$_SESSION["id_user"];
+$id_sepeda = (int)($_POST["id_sepeda"] ?? 0);
 $jenis_pengambilan = $_POST["jenis_pengambilan"] ?? "";
-$tanggal = $_POST["tanggal_pengambilan"] ?? "";
-$jam = $_POST["jam_pengambilan"] ?? "";
-$durasi = (int) ($_POST["durasi_jam"] ?? 0);
+$tanggal = trim($_POST["tanggal_pengambilan"] ?? "");
+$jam = trim($_POST["jam_pengambilan"] ?? "");
+$durasi = (int)($_POST["durasi_jam"] ?? 0);
+$id_terms = (int)($_POST["id_terms"] ?? 0);
+$persetujuan = $_POST["persetujuan_terms"] ?? "";
 
-// Validasi input dasar
 if (
     $id_sepeda <= 0 ||
     !in_array($jenis_pengambilan, ["sekarang", "nanti"], true) ||
     $durasi < 1 ||
     $tanggal === "" ||
-    $jam === ""
+    $jam === "" ||
+    $id_terms <= 0 ||
+    $persetujuan !== "1"
 ) {
-    die("Data pemesanan tidak valid.");
+    die("Data pemesanan tidak valid atau belum lengkap.");
 }
 
-// Validasi format tanggal dan jam
-$waktu_mulai_obj = DateTime::createFromFormat(
-    "!Y-m-d H:i",
-    $tanggal . " " . $jam
-);
+// Validasi tanggal dan jam
+$mulai = DateTime::createFromFormat("!Y-m-d H:i", $tanggal . " " . $jam);
 
 if (
-    !$waktu_mulai_obj ||
-    $waktu_mulai_obj->format("Y-m-d H:i") !== $tanggal . " " . $jam
+    !$mulai ||
+    $mulai->format("Y-m-d H:i") !== $tanggal . " " . $jam
 ) {
     die("Format tanggal atau jam tidak valid.");
 }
 
 $sekarang = new DateTime();
-$waktu_mulai = $waktu_mulai_obj->format("Y-m-d H:i:s");
 
-// Ambil pengaturan maksimal durasi dan pemesanan awal
-$query_setting = "
+if ($mulai <= $sekarang) {
+    die("Waktu pengambilan harus setelah waktu sekarang.");
+}
+
+// Ambil pengaturan
+$result = mysqli_query($conn, "
     SELECT nama_setting, nilai_setting
     FROM rental_settings
     WHERE nama_setting IN (
@@ -57,18 +57,16 @@ $query_setting = "
         'maksimal_pemesanan_awal',
         'batas_pembayaran'
     )
-";
+");
 
-$result_setting = mysqli_query($conn, $query_setting);
-
-if (!$result_setting) {
+if (!$result) {
     die("Gagal membaca pengaturan rental.");
 }
 
 $settings = [];
 
-while ($row = mysqli_fetch_assoc($result_setting)) {
-    $settings[$row["nama_setting"]] = (int) $row["nilai_setting"];
+while ($row = mysqli_fetch_assoc($result)) {
+    $settings[$row["nama_setting"]] = (int)$row["nilai_setting"];
 }
 
 $maksimal_durasi = $settings["maksimal_durasi_sewa"] ?? 15;
@@ -76,50 +74,118 @@ $maksimal_pemesanan = $settings["maksimal_pemesanan_awal"] ?? 7;
 $batas_menit = $settings["batas_pembayaran"] ?? 60;
 
 if ($durasi > $maksimal_durasi) {
-    die("Durasi sewa maksimal adalah $maksimal_durasi jam.");
+    die("Durasi sewa maksimal $maksimal_durasi jam.");
 }
 
-// Waktu pengambilan harus di masa depan
-if ($waktu_mulai_obj <= $sekarang) {
-    die("Waktu pengambilan harus lebih dari waktu sekarang.");
-}
-
-// Validasi jenis pengambilan
 if ($jenis_pengambilan === "sekarang") {
     if ($tanggal !== $sekarang->format("Y-m-d")) {
-        die("Untuk Ambil Sekarang, pilih tanggal hari ini.");
+        die("Ambil Sekarang hanya berlaku untuk hari ini.");
     }
 } else {
-    $batas_pemesanan = (clone $sekarang)->modify(
-        "+$maksimal_pemesanan days"
-    );
+    $batas = (clone $sekarang)->modify("+$maksimal_pemesanan days");
 
-    if ($waktu_mulai_obj > $batas_pemesanan) {
-        die("Pemesanan hanya dapat dilakukan maksimal $maksimal_pemesanan hari sebelumnya.");
+    if ($mulai > $batas) {
+        die("Pemesanan maksimal $maksimal_pemesanan hari sebelumnya.");
     }
 }
 
 // Hitung waktu selesai
-$waktu_selesai_obj = clone $waktu_mulai_obj;
-$waktu_selesai_obj->modify("+$durasi hours");
+$selesai = clone $mulai;
+$selesai->modify("+$durasi hours");
 
-$waktu_selesai = $waktu_selesai_obj->format("Y-m-d H:i:s");
+if ($selesai->format("Y-m-d") !== $tanggal) {
+    die("Pengembalian harus dilakukan pada hari yang sama.");
+}
 
-// Batas pembayaran
+$waktu_mulai = $mulai->format("Y-m-d H:i:s");
+$waktu_selesai = $selesai->format("Y-m-d H:i:s");
+
+// Validasi hari libur
+$stmt = mysqli_prepare($conn, "
+    SELECT alasan
+    FROM closed_dates
+    WHERE tanggal = ?
+    LIMIT 1
+");
+mysqli_stmt_bind_param($stmt, "s", $tanggal);
+mysqli_stmt_execute($stmt);
+$libur = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+mysqli_stmt_close($stmt);
+
+if ($libur) {
+    die("Rental libur pada tanggal tersebut. " .
+        htmlspecialchars($libur["alasan"] ?? ""));
+}
+
+// Validasi jam operasional
+$daftar_hari = [
+    "Monday" => "senin",
+    "Tuesday" => "selasa",
+    "Wednesday" => "rabu",
+    "Thursday" => "kamis",
+    "Friday" => "jumat",
+    "Saturday" => "sabtu",
+    "Sunday" => "minggu"
+];
+
+$hari = $daftar_hari[$mulai->format("l")] ?? "";
+
+$stmt = mysqli_prepare($conn, "
+    SELECT jam_buka, jam_tutup, status_buka
+    FROM operating_hours
+    WHERE hari = ?
+    LIMIT 1
+");
+mysqli_stmt_bind_param($stmt, "s", $hari);
+mysqli_stmt_execute($stmt);
+$jadwal = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+mysqli_stmt_close($stmt);
+
+if (!$jadwal || (int)$jadwal["status_buka"] !== 1) {
+    die("Rental tidak beroperasi pada hari tersebut.");
+}
+
+$jam_mulai = $mulai->format("H:i:s");
+$jam_selesai = $selesai->format("H:i:s");
+
+if (
+    $jam_mulai < $jadwal["jam_buka"] ||
+    $jam_mulai >= $jadwal["jam_tutup"] ||
+    $jam_selesai > $jadwal["jam_tutup"]
+) {
+    die("Waktu sewa harus berada dalam jam operasional " .
+        $jadwal["jam_buka"] . " sampai " . $jadwal["jam_tutup"] . ".");
+}
+
 $batas_pembayaran = (clone $sekarang)
     ->modify("+$batas_menit minutes")
     ->format("Y-m-d H:i:s");
 
-// Mulai transaksi database
 mysqli_begin_transaction($conn);
 
 try {
 
-    // Kunci data sepeda agar tidak dipesan bersamaan
-    $query_sepeda = "
+    // Pastikan syarat ketentuan masih aktif
+    $stmt = mysqli_prepare($conn, "
+        SELECT id_terms
+        FROM terms_versions
+        WHERE id_terms = ?
+          AND status = 'aktif'
+        FOR UPDATE
+    ");
+    mysqli_stmt_bind_param($stmt, "i", $id_terms);
+    mysqli_stmt_execute($stmt);
+    $terms = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+    mysqli_stmt_close($stmt);
+
+    if (!$terms) {
+        throw new Exception("Syarat dan ketentuan sudah tidak aktif.");
+    }
+
+    // Kunci data sepeda dan tarif
+    $stmt = mysqli_prepare($conn, "
         SELECT
             b.id_sepeda,
-            b.id_kategori,
             b.status,
             b.kondisi,
             cr.harga_per_jam,
@@ -132,25 +198,19 @@ try {
           AND b.kondisi = 'baik'
           AND cr.status = 'aktif'
         FOR UPDATE
-    ";
+    ");
 
-    $stmt = mysqli_prepare($conn, $query_sepeda);
     mysqli_stmt_bind_param($stmt, "i", $id_sepeda);
     mysqli_stmt_execute($stmt);
-
-    $result_sepeda = mysqli_stmt_get_result($stmt);
-    $sepeda = mysqli_fetch_assoc($result_sepeda);
+    $sepeda = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+    mysqli_stmt_close($stmt);
 
     if (!$sepeda) {
-        throw new Exception("Sepeda tidak tersedia atau tarif belum aktif.");
+        throw new Exception("Sepeda tidak tersedia atau tarif tidak aktif.");
     }
 
-    $harga_per_jam = (float) $sepeda["harga_per_jam"];
-    $deposit = (float) $sepeda["jumlah_deposit"];
-
-    // Periksa apakah sepeda sudah memiliki booking
-    // pada rentang waktu yang sama
-    $query_bentrok = "
+    // Periksa bentrok waktu pemesanan
+    $stmt = mysqli_prepare($conn, "
         SELECT COUNT(*) AS jumlah
         FROM booking_items bi
         INNER JOIN bookings b
@@ -167,9 +227,7 @@ try {
           )
           AND b.waktu_mulai < ?
           AND b.waktu_selesai > ?
-    ";
-
-    $stmt = mysqli_prepare($conn, $query_bentrok);
+    ");
 
     mysqli_stmt_bind_param(
         $stmt,
@@ -180,25 +238,24 @@ try {
     );
 
     mysqli_stmt_execute($stmt);
+    $bentrok = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+    mysqli_stmt_close($stmt);
 
-    $result_bentrok = mysqli_stmt_get_result($stmt);
-    $bentrok = mysqli_fetch_assoc($result_bentrok);
-
-    if ((int) $bentrok["jumlah"] > 0) {
+    if ((int)$bentrok["jumlah"] > 0) {
         throw new Exception("Sepeda sudah dipesan pada waktu tersebut.");
     }
 
-    // Hitung biaya
-    $subtotal = $harga_per_jam * $durasi;
-    $total_harga = $subtotal;
-    $total_deposit = $deposit;
+    // Hitung harga dari database
+    $harga = (float)$sepeda["harga_per_jam"];
+    $deposit = (float)$sepeda["jumlah_deposit"];
+    $subtotal = $harga * $durasi;
 
-    // Buat kode booking unik
+    // Buat kode booking
     $kode_booking = "SVR-" . date("YmdHis") . "-" .
         strtoupper(bin2hex(random_bytes(3)));
 
-    // Simpan data booking
-    $query_booking = "
+    // Simpan booking
+    $stmt = mysqli_prepare($conn, "
         INSERT INTO bookings (
             kode_booking,
             id_user,
@@ -209,10 +266,9 @@ try {
             total_harga,
             total_deposit,
             status
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'menunggu_pembayaran')
-    ";
-
-    $stmt = mysqli_prepare($conn, $query_booking);
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'menunggu_pembayaran')
+    ");
 
     mysqli_stmt_bind_param(
         $stmt,
@@ -223,16 +279,19 @@ try {
         $waktu_mulai,
         $waktu_selesai,
         $jenis_pengambilan,
-        $total_harga,
-        $total_deposit
+        $subtotal,
+        $deposit
     );
 
-    mysqli_stmt_execute($stmt);
+    if (!mysqli_stmt_execute($stmt)) {
+        throw new Exception("Gagal menyimpan booking.");
+    }
 
+    mysqli_stmt_close($stmt);
     $id_booking = mysqli_insert_id($conn);
 
-    // Simpan detail sepeda yang dipesan
-    $query_item = "
+    // Simpan detail sepeda
+    $stmt = mysqli_prepare($conn, "
         INSERT INTO booking_items (
             id_booking,
             id_sepeda,
@@ -240,10 +299,9 @@ try {
             harga_sewa,
             subtotal,
             deposit
-        ) VALUES (?, ?, ?, ?, ?, ?)
-    ";
-
-    $stmt = mysqli_prepare($conn, $query_item);
+        )
+        VALUES (?, ?, ?, ?, ?, ?)
+    ");
 
     mysqli_stmt_bind_param(
         $stmt,
@@ -251,26 +309,52 @@ try {
         $id_booking,
         $id_sepeda,
         $durasi,
-        $harga_per_jam,
+        $harga,
         $subtotal,
         $deposit
     );
 
-    mysqli_stmt_execute($stmt);
+    if (!mysqli_stmt_execute($stmt)) {
+        throw new Exception("Gagal menyimpan detail sepeda.");
+    }
 
-    // Catat aktivitas penyewa
+    mysqli_stmt_close($stmt);
+
+    // Simpan persetujuan ketentuan
+    $disetujui = 1;
+
+    $stmt = mysqli_prepare($conn, "
+        INSERT INTO booking_consents (
+            id_booking,
+            id_terms,
+            disetujui,
+            waktu_persetujuan
+        )
+        VALUES (?, ?, ?, NOW())
+    ");
+
+    mysqli_stmt_bind_param(
+        $stmt,
+        "iii",
+        $id_booking,
+        $id_terms,
+        $disetujui
+    );
+
+    if (!mysqli_stmt_execute($stmt)) {
+        throw new Exception("Gagal menyimpan persetujuan.");
+    }
+
+    mysqli_stmt_close($stmt);
+
+    // Catat aktivitas
     $aktivitas = "Membuat pemesanan sepeda";
     $detail = "Booking: " . $kode_booking;
 
-    $query_log = "
-        INSERT INTO activity_logs (
-            id_user,
-            aktivitas,
-            detail
-        ) VALUES (?, ?, ?)
-    ";
-
-    $stmt = mysqli_prepare($conn, $query_log);
+    $stmt = mysqli_prepare($conn, "
+        INSERT INTO activity_logs (id_user, aktivitas, detail)
+        VALUES (?, ?, ?)
+    ");
 
     mysqli_stmt_bind_param(
         $stmt,
@@ -280,21 +364,21 @@ try {
         $detail
     );
 
-    mysqli_stmt_execute($stmt);
+    if (!mysqli_stmt_execute($stmt)) {
+        throw new Exception("Gagal mencatat aktivitas.");
+    }
 
-    // Jika semua berhasil, simpan transaksi
+    mysqli_stmt_close($stmt);
+
     mysqli_commit($conn);
 
-    // Arahkan ke halaman hasil booking
-    header(
-        "Location: ../penyewa/detail_booking.php?id=" . $id_booking
-    );
+    header("Location: ../penyewa/detail_booking.php?id=" . $id_booking);
     exit;
 
 } catch (Throwable $e) {
 
     mysqli_rollback($conn);
 
-    die("Pemesanan gagal: " . htmlspecialchars($e->getMessage()));
+    die("Pemesanan gagal: " .
+        htmlspecialchars($e->getMessage()));
 }
-?>
