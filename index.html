@@ -4,160 +4,271 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Beranda Pelanggan - SaVi Ride</title>
-    <link rel="stylesheet" href="../css/style.css">
+    <meta name="description" content="SaVi Ride - Layanan penyewaan sepeda di Kota Padang.">
+    <title>SaVi Ride - Padang Rental Bike</title>
+    <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 
-<header class="navbar">
-    <a href="index.html" class="logo">SaVi<span>Ride</span></a>
+    <!-- NAVBAR -->
+    <header class="navbar">
+        <a href="#beranda" class="logo">
+            SaVi<span>Ride</span>
+        </a>
 
-    <nav id="navMenu">
-        <a href="#beranda">Beranda</a>
-        <a href="#sepeda">Pilihan Sepeda</a>
-        <a href="riwayat.html">Riwayat Sewa</a>
-        <a href="profil.html">Profil Saya</a>
-    </nav>
+        <nav id="navMenu">
+            <a href="#beranda">Beranda</a>
+            <a href="#tentang">Tentang Kami</a>
+            <a href="#sepeda">Sepeda</a>
+            <a href="#kontak">Kontak</a>
+        </nav>
 
-    <div class="nav-actions">
-        <a href="../login.html" class="btn-login">Keluar</a>
-    </div>
+        <div class="nav-actions">
+            <a href="login.html" class="btn-login">Masuk</a>
+            <a href="#sepeda" class="btn-primary">Pesan Sekarang</a>
+        </div>
 
-    <button class="menu-toggle" id="menuToggle"
-            aria-label="Buka menu">☰</button>
-</header>
+        <button class="menu-toggle" id="menuToggle"
+                aria-label="Buka menu">☰</button>
+    </header>
 
-<main>
+    <main>
 
-    <section class="hero" id="beranda">
-        <div class="hero-content">
-            <span class="subtitle">SELAMAT DATANG DI SAVI RIDE</span>
+        <!-- HERO -->
+        <section class="hero" id="beranda">
+            <div class="hero-content">
+                <span class="subtitle">PADANG RENTAL BIKE</span>
 
-            <h1>
-                Siap Menjelajahi
-                <span>Kota Padang?</span>
-            </h1>
+                <h1>
+                    Jelajahi Padang dengan
+                    <span>Lebih Bebas!</span>
+                </h1>
 
-            <p>
-                Temukan sepeda favoritmu dan nikmati perjalanan
-                menyenangkan bersama SaVi Ride.
-            </p>
+                <p>
+                    Nikmati pengalaman bersepeda yang menyenangkan.
+                    Pilih sepeda favoritmu dan pesan secara online
+                    dengan mudah melalui SaVi Ride.
+                </p>
 
-            <div class="hero-buttons">
-                <a href="#sepeda" class="btn-primary">Mulai Sewa</a>
-                <a href="riwayat.html" class="btn-outline">
-                    Pesanan Saya
-                </a>
+                <div class="hero-buttons">
+                    <a href="#sepeda" class="btn-primary">
+                        Mulai Sewa
+                    </a>
+
+                    <a href="#tentang" class="btn-outline">
+                        Tentang Kami
+                    </a>
+                </div>
+
+                <div class="hero-info">
+                    <div>
+                        <strong>3+</strong>
+                        <span>Pilihan Sepeda</span>
+                    </div>
+                    <div>
+                        <strong>Online</strong>
+                        <span>Pemesanan Mudah</span>
+                    </div>
+                    <div>
+                        <strong>Padang</strong>
+                        <span>Lokasi Layanan</span>
+                    </div>
+                </div>
             </div>
-        </div>
 
-        <div class="hero-image">
-            <div class="image-decoration"></div>
-            <div class="bike-illustration">🚲</div>
-        </div>
-    </section>
-
-    <section class="features">
-        <div class="feature-card">
-            <span>🚲</span>
-            <h3>Pilih Sepeda</h3>
-            <p>Temukan sepeda sesuai kebutuhan.</p>
-        </div>
-
-        <div class="feature-card">
-            <span>📅</span>
-            <h3>Tentukan Jadwal</h3>
-            <p>Atur waktu penyewaanmu.</p>
-        </div>
-
-        <div class="feature-card">
-            <span>💳</span>
-            <h3>Pembayaran</h3>
-            <p>Lakukan proses pembayaran.</p>
-        </div>
-
-        <div class="feature-card">
-            <span>📋</span>
-            <h3>Riwayat Sewa</h3>
-            <p>Pantau status penyewaanmu.</p>
-        </div>
-    </section>
-
-    <section class="section bikes" id="sepeda">
-
-        <div class="section-heading">
-            <span class="subtitle">KATALOG SAVI RIDE</span>
-            <h2>Pilih Sepeda <span>Favoritmu</span></h2>
-            <p>Berbagai pilihan sepeda tersedia untuk perjalananmu.</p>
-        </div>
-
-        <div class="bike-container">
-
-            <article class="bike-card">
-                <div class="bike-image mountain">🚵</div>
-                <div class="bike-info">
-                    <span class="category">GUNUNG</span>
-                    <h3>Sepeda Gunung</h3>
-                    <p>Untuk perjalanan dan petualangan.</p>
-                    <div class="bike-bottom">
-                        <strong>Rp30.000 <small>/ jam</small></strong>
-                        <button class="btn-select"
-                            data-bike="Sepeda Gunung"
-                            data-price="30000">Sewa</button>
+            <div class="hero-image">
+                <div class="image-decoration"></div>
+                <div class="bike-illustration">🚲</div>
+                <div class="floating-card">
+                    <span>🚴</span>
+                    <div>
+                        <strong>Let's Ride!</strong>
+                        <small>Mulai petualanganmu</small>
                     </div>
                 </div>
-            </article>
+            </div>
+        </section>
 
-            <article class="bike-card">
-                <div class="bike-image leisure">🚲</div>
-                <div class="bike-info">
-                    <span class="category">SANTAI</span>
-                    <h3>Sepeda Santai</h3>
-                    <p>Untuk berkeliling Kota Padang.</p>
-                    <div class="bike-bottom">
-                        <strong>Rp20.000 <small>/ jam</small></strong>
-                        <button class="btn-select"
-                            data-bike="Sepeda Santai"
-                            data-price="20000">Sewa</button>
-                    </div>
+        <!-- KEUNGGULAN -->
+        <section class="features">
+            <div class="feature-card">
+                <span>🚲</span>
+                <h3>Pilihan Sepeda</h3>
+                <p>Berbagai jenis sepeda sesuai kebutuhan.</p>
+            </div>
+
+            <div class="feature-card">
+                <span>📅</span>
+                <h3>Pilih Jadwal</h3>
+                <p>Tentukan waktu penyewaan dengan mudah.</p>
+            </div>
+
+            <div class="feature-card">
+                <span>💳</span>
+                <h3>Pembayaran</h3>
+                <p>Proses pembayaran yang praktis.</p>
+            </div>
+
+            <div class="feature-card">
+                <span>📱</span>
+                <h3>Booking Online</h3>
+                <p>Pemesanan bisa dilakukan secara online.</p>
+            </div>
+        </section>
+
+        <!-- TENTANG -->
+        <section class="about section" id="tentang">
+            <div class="section-heading">
+                <span class="subtitle">KENALI KAMI</span>
+                <h2>Tentang <span>SaVi Ride</span></h2>
+                <p>
+                    Temukan pengalaman baru dalam menjelajahi
+                    keindahan Kota Padang.
+                </p>
+            </div>
+
+            <div class="about-content">
+                <div class="about-image">🚴‍♀️</div>
+
+                <div class="about-text">
+                    <h3>Lebih Mudah, Lebih Menyenangkan!</h3>
+                    <p>
+                        SaVi Ride merupakan layanan penyewaan sepeda
+                        di Kota Padang yang memudahkan pelanggan
+                        memilih dan memesan sepeda secara online.
+                    </p>
+                    <p>
+                        Melalui SaVi Ride, pelanggan dapat melihat
+                        pilihan sepeda, menentukan jadwal penyewaan,
+                        dan memantau transaksi.
+                    </p>
+                    <a href="#sepeda" class="btn-primary">
+                        Lihat Sepeda
+                    </a>
                 </div>
-            </article>
+            </div>
+        </section>
 
-            <article class="bike-card">
-                <div class="bike-image sport">🚴</div>
-                <div class="bike-info">
-                    <span class="category">SPORT</span>
-                    <h3>Sepeda Sport</h3>
-                    <p>Untuk aktivitas bersepeda aktif.</p>
-                    <div class="bike-bottom">
-                        <strong>Rp30.000 <small>/ jam</small></strong>
-                        <button class="btn-select"
-                            data-bike="Sepeda Sport"
-                            data-price="30000">Sewa</button>
+        <!-- SEPEDA -->
+        <section class="bikes section" id="sepeda">
+            <div class="section-heading">
+                <span class="subtitle">PILIH SEPEDAMU</span>
+                <h2>Sepeda <span>Favorit</span></h2>
+                <p>
+                    Pilih sepeda yang sesuai dengan perjalananmu.
+                </p>
+            </div>
+
+            <div class="bike-container">
+
+                <article class="bike-card">
+                    <div class="bike-image mountain">🚵</div>
+                    <div class="bike-info">
+                        <span class="category">GUNUNG</span>
+                        <h3>Sepeda Gunung</h3>
+                        <p>
+                            Cocok untuk petualangan dan perjalanan
+                            di berbagai medan.
+                        </p>
+                        <div class="bike-bottom">
+                            <strong>Rp30.000 <small>/ jam</small></strong>
+                            <button class="btn-select"
+                                data-bike="Sepeda Gunung"
+                                data-price="30000">
+                                Pilih
+                            </button>
+                        </div>
                     </div>
-                </div>
-            </article>
+                </article>
 
-        </div>
-    </section>
+                <article class="bike-card">
+                    <div class="bike-image leisure">🚲</div>
+                    <div class="bike-info">
+                        <span class="category">SANTAI</span>
+                        <h3>Sepeda Santai</h3>
+                        <p>
+                            Nyaman digunakan untuk berkeliling
+                            menikmati Kota Padang.
+                        </p>
+                        <div class="bike-bottom">
+                            <strong>Rp20.000 <small>/ jam</small></strong>
+                            <button class="btn-select"
+                                data-bike="Sepeda Santai"
+                                data-price="20000">
+                                Pilih
+                            </button>
+                        </div>
+                    </div>
+                </article>
 
-    <section class="booking-banner">
-        <div>
-            <span class="subtitle">PESAN SEKARANG</span>
-            <h2>Yuk, Mulai Petualanganmu!</h2>
-            <p>Pilih sepeda dan nikmati perjalanan bersama kami.</p>
-        </div>
+                <article class="bike-card">
+                    <div class="bike-image sport">🚴</div>
+                    <div class="bike-info">
+                        <span class="category">SPORT</span>
+                        <h3>Sepeda Sport</h3>
+                        <p>
+                            Pilihan untuk aktivitas bersepeda
+                            yang lebih aktif.
+                        </p>
+                        <div class="bike-bottom">
+                            <strong>Rp30.000 <small>/ jam</small></strong>
+                            <button class="btn-select"
+                                data-bike="Sepeda Sport"
+                                data-price="30000">
+                                Pilih
+                            </button>
+                        </div>
+                    </div>
+                </article>
 
-        <a href="#sepeda" class="btn-light">Lihat Sepeda</a>
-    </section>
+            </div>
+        </section>
 
-</main>
+        <!-- AJAKAN -->
+        <section class="booking-banner">
+            <div>
+                <span class="subtitle">SAATNYA BERSEPEDA</span>
+                <h2>Perjalanan Seru Dimulai dari Sini!</h2>
+                <p>
+                    Pilih sepeda dan rencanakan perjalananmu
+                    bersama SaVi Ride.
+                </p>
+            </div>
 
-<footer>
-    <a href="index.html" class="logo">SaVi<span>Ride</span></a>
-    <p>© 2026 SaVi Ride. All Rights Reserved.</p>
-</footer>
+            <a href="#sepeda" class="btn-light">
+                Pesan Sekarang
+            </a>
+        </section>
 
-<script src="../js/script.js"></script>
+        <!-- KONTAK -->
+        <section class="contact section" id="kontak">
+            <div class="section-heading">
+                <span class="subtitle">HUBUNGI KAMI</span>
+                <h2>Kontak <span>SaVi Ride</span></h2>
+                <p>
+                    Kami siap membantu kebutuhan penyewaan sepedamu.
+                </p>
+            </div>
+
+            <div class="contact-card">
+                <h3>SaVi Ride - Padang Rental Bike</h3>
+                <p>📍 Kota Padang, Sumatera Barat</p>
+                <p>🚲 Layanan penyewaan sepeda</p>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- FOOTER -->
+    <footer>
+        <a href="#beranda" class="logo">
+            SaVi<span>Ride</span>
+        </a>
+        <p>
+            © 2026 SaVi Ride. All Rights Reserved.
+        </p>
+    </footer>
+
+    <script src="js/script.js"></script>
 </body>
 </html>
