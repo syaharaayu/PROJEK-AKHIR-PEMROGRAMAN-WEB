@@ -1,21 +1,54 @@
 
-// Mengambil semua tombol Pilih Sepeda
-const tombolSepeda = document.querySelectorAll(".bike-card .btn-primary");
+document.addEventListener("DOMContentLoaded", function () {
 
-// Memberikan fungsi pada setiap tombol
-tombolSepeda.forEach(function(tombol) {
+    // MENU NAVIGASI MOBILE
+    const menuToggle = document.getElementById("menuToggle");
+    const navMenu = document.getElementById("navMenu");
 
-    tombol.addEventListener("click", function(event) {
-
-        // Mencegah halaman berpindah ke atas
-        event.preventDefault();
-
-        // Mengambil nama sepeda dari kartu
-        const kartu = tombol.closest(".bike-card");
-        const namaSepeda = kartu.querySelector("h3").textContent;
-
-        // Menampilkan informasi sepeda yang dipilih
-        alert("Kamu memilih " + namaSepeda + ". Fitur pemesanan akan segera tersedia!");
+    menuToggle.addEventListener("click", function () {
+        navMenu.classList.toggle("active");
     });
+
+    // TUTUP MENU SETELAH MEMILIH NAVIGASI
+    document.querySelectorAll("#navMenu a").forEach(function (link) {
+        link.addEventListener("click", function () {
+            navMenu.classList.remove("active");
+        });
+    });
+
+    // PILIH SEPEDA
+    const bikeButtons = document.querySelectorAll(".btn-select");
+
+    bikeButtons.forEach(function (button) {
+
+        button.addEventListener("click", function () {
+
+            const bikeName = this.dataset.bike;
+            const bikePrice = Number(this.dataset.price);
+
+            const selectedBike = {
+                nama: bikeName,
+                harga: bikePrice
+            };
+
+            localStorage.setItem(
+                "selectedBike",
+                JSON.stringify(selectedBike)
+            );
+
+            alert(
+                "Kamu memilih " + bikeName +
+                "\nHarga: Rp" +
+                bikePrice.toLocaleString("id-ID") +
+                " / jam\n\nPilihan berhasil disimpan."
+            );
+
+            // Login dan proses booking akan dihubungkan
+            // setelah halaman pelanggan selesai dibuat.
+        });
+
+    });
+
+    console.log("SaVi Ride Frontend berhasil dijalankan!");
 
 });

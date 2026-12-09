@@ -1,5 +1,6 @@
 
-/* Pengaturan Dasar */
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap');
+
 * {
     margin: 0;
     padding: 0;
@@ -7,29 +8,56 @@
     scroll-behavior: smooth;
 }
 
-body {
-    font-family: Arial, sans-serif;
-    background-color: #F8F4EC;
-    color: #333333;
+:root {
+    --pink: #c98298;
+    --pink-light: #f6dde2;
+    --pink-dark: #a85f78;
+    --blue: #bfd3e3;
+    --blue-dark: #334b5c;
+    --cream: #f8f4ec;
+    --white: #ffffff;
+    --text: #333333;
 }
 
-/* Navbar */
+body {
+    font-family: 'Poppins', sans-serif;
+    background: var(--cream);
+    color: var(--text);
+}
+
+a {
+    text-decoration: none;
+    color: inherit;
+}
+
+button {
+    font-family: inherit;
+    cursor: pointer;
+}
+
+/* NAVBAR */
+
 .navbar {
+    min-height: 85px;
+    padding: 15px 8%;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 22px 8%;
-    background-color: #F8F4EC;
+    background: var(--white);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 3px 15px rgba(0,0,0,.05);
 }
 
 .logo {
-    font-size: 26px;
-    font-weight: bold;
-    color: #333333;
+    font-size: 27px;
+    font-weight: 800;
+    color: var(--blue-dark);
 }
 
 .logo span {
-    color: #C98298;
+    color: var(--pink);
 }
 
 .navbar nav {
@@ -38,32 +66,63 @@ body {
 }
 
 .navbar nav a {
-    text-decoration: none;
-    color: #444444;
-    font-size: 14px;
+    font-size: 13px;
+    font-weight: 500;
+    transition: .3s;
 }
 
 .navbar nav a:hover {
-    color: #C98298;
+    color: var(--pink);
+}
+
+.nav-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
 }
 
 .btn-login {
-    background-color: #F6DDE2;
-    color: #704653;
-    padding: 12px 22px;
+    padding: 11px 20px;
+    border: 1px solid var(--pink);
     border-radius: 25px;
-    text-decoration: none;
-    font-size: 14px;
-    font-weight: bold;
+    color: var(--pink-dark);
+    font-size: 13px;
+    font-weight: 600;
 }
 
-/* Hero */
+.btn-primary {
+    display: inline-block;
+    background: var(--pink);
+    color: white;
+    padding: 13px 25px;
+    border-radius: 30px;
+    font-size: 13px;
+    font-weight: 600;
+    transition: .3s;
+}
+
+.btn-primary:hover {
+    background: var(--pink-dark);
+    transform: translateY(-2px);
+}
+
+.menu-toggle {
+    display: none;
+    background: none;
+    border: none;
+    font-size: 25px;
+}
+
+/* HERO */
+
 .hero {
-    min-height: 520px;
-    display: flex;
+    min-height: 570px;
+    padding: 80px 9%;
+    display: grid;
+    grid-template-columns: 1.1fr .9fr;
     align-items: center;
-    padding: 80px 8%;
-    background-color: #BFD3E3;
+    gap: 40px;
+    background: linear-gradient(120deg, #bfd3e3, #e8dce3);
 }
 
 .hero-content {
@@ -71,157 +130,479 @@ body {
 }
 
 .subtitle {
-    color: #536B7C;
-    font-size: 13px;
-    font-weight: bold;
+    display: inline-block;
+    color: var(--pink-dark);
+    font-size: 12px;
+    font-weight: 700;
     letter-spacing: 3px;
-    margin-bottom: 20px;
+    margin-bottom: 18px;
 }
 
 .hero h1 {
-    font-size: 48px;
+    font-size: clamp(35px, 5vw, 55px);
     line-height: 1.2;
+    color: var(--blue-dark);
     margin-bottom: 20px;
-    color: #263746;
 }
 
-.hero h1 span {
-    color: #A85F78;
+.hero h1 span,
+.section-heading h2 span {
+    color: var(--pink-dark);
 }
 
-.description {
-    font-size: 16px;
-    line-height: 1.8;
-    color: #425463;
-    margin-bottom: 30px;
+.hero-content > p {
+    color: #536575;
+    font-size: 14px;
+    line-height: 1.9;
+    margin-bottom: 28px;
 }
 
-.btn-primary {
-    display: inline-block;
-    background-color: #C98298;
-    color: white;
-    padding: 15px 30px;
+.hero-buttons {
+    display: flex;
+    gap: 15px;
+    flex-wrap: wrap;
+}
+
+.btn-outline {
+    border: 1px solid var(--blue-dark);
     border-radius: 30px;
-    text-decoration: none;
-    font-weight: bold;
+    padding: 12px 25px;
+    color: var(--blue-dark);
+    font-size: 13px;
+    font-weight: 600;
 }
 
-.btn-primary:hover,
-.btn-login:hover {
-    opacity: 0.8;
+.hero-info {
+    display: flex;
+    gap: 35px;
+    margin-top: 45px;
 }
 
-/* Tentang Kami */
-.about,
-.bikes,
-.contact {
-    padding: 75px 8%;
-    text-align: center;
+.hero-info div {
+    display: flex;
+    flex-direction: column;
 }
 
-.about h2,
-.bikes h2,
-.contact h2 {
-    font-size: 30px;
-    margin-bottom: 18px;
-    color: #704653;
+.hero-info strong {
+    color: var(--blue-dark);
+    font-size: 19px;
 }
 
-.about p,
-.bikes p,
-.contact p {
-    max-width: 650px;
-    margin: auto;
-    line-height: 1.8;
-    color: #666666;
+.hero-info span {
+    font-size: 10px;
+    color: #536575;
 }
 
-/* Footer */
-footer {
-    background-color: #334B5C;
-    color: white;
-    text-align: center;
-    padding: 22px;
+.hero-image {
+    min-height: 350px;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.image-decoration {
+    width: 290px;
+    height: 290px;
+    background: rgba(255,255,255,.55);
+    border-radius: 50%;
+}
+
+.bike-illustration {
+    position: absolute;
+    font-size: 160px;
+    filter: drop-shadow(0 15px 10px rgba(0,0,0,.1));
+}
+
+.floating-card {
+    position: absolute;
+    bottom: 25px;
+    right: 0;
+    background: white;
+    padding: 15px 20px;
+    border-radius: 15px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-shadow: 0 8px 25px rgba(0,0,0,.08);
+}
+
+.floating-card > span {
+    font-size: 28px;
+}
+
+.floating-card div {
+    display: flex;
+    flex-direction: column;
+}
+
+.floating-card strong {
     font-size: 13px;
 }
 
+.floating-card small {
+    color: #888;
+    font-size: 10px;
+}
 
-/* Kartu Pilihan Sepeda */
+/* FEATURES */
+
+.features {
+    padding: 40px 8%;
+    display: grid;
+    grid-template-columns: repeat(4,1fr);
+    gap: 20px;
+    background: white;
+}
+
+.feature-card {
+    text-align: center;
+    padding: 20px 12px;
+}
+
+.feature-card > span {
+    font-size: 35px;
+}
+
+.feature-card h3 {
+    color: var(--blue-dark);
+    font-size: 14px;
+    margin: 12px 0 7px;
+}
+
+.feature-card p {
+    color: #888;
+    font-size: 11px;
+}
+
+/* SECTION */
+
+.section {
+    padding: 85px 8%;
+}
+
+.section-heading {
+    text-align: center;
+    margin-bottom: 45px;
+}
+
+.section-heading h2 {
+    color: var(--blue-dark);
+    font-size: 32px;
+    margin-bottom: 10px;
+}
+
+.section-heading p {
+    color: #888;
+    font-size: 13px;
+}
+
+/* ABOUT */
+
+.about-content {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 50px;
+    align-items: center;
+}
+
+.about-image {
+    min-height: 280px;
+    border-radius: 25px;
+    background: var(--pink-light);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 130px;
+}
+
+.about-text h3 {
+    color: var(--blue-dark);
+    font-size: 24px;
+    margin-bottom: 20px;
+}
+
+.about-text p {
+    color: #777;
+    font-size: 13px;
+    line-height: 1.9;
+    margin-bottom: 15px;
+}
+
+.about-text .btn-primary {
+    margin-top: 15px;
+}
+
+/* BIKES */
+
 .bikes {
-    background-color: #F8F4EC;
+    background: #f1eaf0;
 }
 
 .bike-container {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3,1fr);
     gap: 25px;
-    margin-top: 40px;
 }
 
 .bike-card {
-    background-color: white;
-    padding: 30px 22px;
+    background: white;
     border-radius: 18px;
-    box-shadow: 0 5px 20px rgba(0, 0, 0, 0.06);
-    transition: transform 0.3s ease;
+    overflow: hidden;
+    box-shadow: 0 5px 20px rgba(0,0,0,.05);
+    transition: .3s;
 }
 
 .bike-card:hover {
-    transform: translateY(-8px);
+    transform: translateY(-7px);
 }
 
 .bike-image {
-    background-color: #F6DDE2;
-    height: 150px;
+    height: 190px;
     display: flex;
-    align-items: center;
     justify-content: center;
-    border-radius: 14px;
-    font-size: 65px;
-    margin-bottom: 22px;
+    align-items: center;
+    font-size: 90px;
 }
 
-.bike-card h3 {
-    color: #704653;
-    font-size: 20px;
-    margin-bottom: 12px;
+.mountain {
+    background: #dbe6ef;
 }
 
-.bike-card p {
-    font-size: 14px;
-    min-height: 55px;
-    margin-bottom: 18px;
+.leisure {
+    background: #f6dde2;
 }
 
-.bike-card h4 {
-    color: #A85F78;
-    font-size: 17px;
-    margin-bottom: 22px;
+.sport {
+    background: #e9e3d5;
 }
 
-.bike-card .btn-primary {
+.bike-info {
+    padding: 23px;
+}
+
+.category {
+    color: var(--pink-dark);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 2px;
+}
+
+.bike-info h3 {
+    color: var(--blue-dark);
+    font-size: 19px;
+    margin: 8px 0;
+}
+
+.bike-info p {
+    color: #888;
+    font-size: 12px;
+    line-height: 1.8;
+    min-height: 45px;
+}
+
+.bike-bottom {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 22px;
+}
+
+.bike-bottom strong {
+    color: var(--pink-dark);
+    font-size: 15px;
+}
+
+.bike-bottom small {
+    font-size: 10px;
+}
+
+.btn-select {
+    border: none;
+    background: var(--pink);
+    color: white;
+    padding: 10px 20px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.btn-select:hover {
+    background: var(--pink-dark);
+}
+
+/* BOOKING BANNER */
+
+.booking-banner {
+    margin: 75px 8%;
+    padding: 45px;
+    border-radius: 22px;
+    background: var(--blue-dark);
+    color: white;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 25px;
+}
+
+.booking-banner h2 {
+    font-size: 25px;
+    margin-bottom: 10px;
+}
+
+.booking-banner p {
+    color: #d4e0e9;
+    font-size: 12px;
+}
+
+.btn-light {
+    background: white;
+    color: var(--blue-dark);
+    border-radius: 30px;
+    padding: 14px 25px;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+/* CONTACT */
+
+.contact-card {
+    background: white;
+    max-width: 550px;
+    margin: auto;
+    text-align: center;
+    padding: 35px;
+    border-radius: 20px;
+    box-shadow: 0 5px 20px rgba(0,0,0,.05);
+}
+
+.contact-card h3 {
+    color: var(--blue-dark);
+    margin-bottom: 15px;
+}
+
+.contact-card p {
+    color: #777;
     font-size: 13px;
-    padding: 12px 22px;
+    margin: 10px 0;
 }
 
-/* Tampilan HP */
-@media (max-width: 768px) {
+/* FOOTER */
+
+footer {
+    background: var(--blue-dark);
+    padding: 30px 8%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+footer .logo {
+    color: white;
+}
+
+footer p {
+    color: white;
+    font-size: 11px;
+}
+
+/* RESPONSIVE */
+
+@media(max-width: 900px) {
+    .navbar {
+        padding: 15px 5%;
+    }
+
+    .navbar nav {
+        gap: 15px;
+    }
+
+    .hero {
+        padding: 60px 6%;
+    }
+
+    .features {
+        grid-template-columns: repeat(2,1fr);
+    }
+
+    .bike-container {
+        grid-template-columns: repeat(2,1fr);
+    }
+}
+
+@media(max-width: 650px) {
+    .navbar {
+        flex-wrap: wrap;
+    }
+
+    .menu-toggle {
+        display: block;
+    }
+
+    .navbar nav {
+        display: none;
+        width: 100%;
+        flex-direction: column;
+        padding: 15px 0;
+    }
+
+    .navbar nav.active {
+        display: flex;
+    }
+
+    .nav-actions {
+        width: 100%;
+        justify-content: center;
+        order: 3;
+    }
+
+    .hero {
+        grid-template-columns: 1fr;
+        text-align: center;
+        padding: 55px 7%;
+    }
+
+    .hero-buttons,
+    .hero-info {
+        justify-content: center;
+    }
+
+    .hero-image {
+        min-height: 270px;
+    }
+
+    .bike-illustration {
+        font-size: 120px;
+    }
+
+    .image-decoration {
+        width: 220px;
+        height: 220px;
+    }
+
+    .features {
+        padding: 25px 5%;
+    }
+
+    .about-content {
+        grid-template-columns: 1fr;
+    }
+
     .bike-container {
         grid-template-columns: 1fr;
     }
 
-    .navbar {
+    .booking-banner {
+        margin: 45px 5%;
+        padding: 30px 22px;
         flex-direction: column;
-        gap: 20px;
+        text-align: center;
     }
 
-    .navbar nav {
-        flex-wrap: wrap;
-        justify-content: center;
+    footer {
+        flex-direction: column;
         gap: 15px;
-    }
-
-    .hero h1 {
-        font-size: 34px;
+        text-align: center;
     }
 }
