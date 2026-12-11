@@ -79,4 +79,3 @@ window.addEventListener("scroll", function () {
     });
 
 });
-
