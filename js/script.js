@@ -1,54 +1,82 @@
 
-document.addEventListener("DOMContentLoaded", function () {
+// ===================================
+// SAVI RIDE - JAVASCRIPT
+// ===================================
 
-    // MENU NAVIGASI MOBILE
-    const menuToggle = document.getElementById("menuToggle");
-    const navMenu = document.getElementById("navMenu");
+
+// MENU MOBILE
+
+const menuToggle = document.getElementById("menuToggle");
+const navMenu = document.getElementById("navMenu");
+
+if (menuToggle && navMenu) {
 
     menuToggle.addEventListener("click", function () {
-        navMenu.classList.toggle("active");
+        navMenu.classList.toggle("show");
+
+        const isOpen = navMenu.classList.contains("show");
+
+        menuToggle.setAttribute(
+            "aria-expanded",
+            String(isOpen)
+        );
     });
 
-    // TUTUP MENU SETELAH MEMILIH NAVIGASI
-    document.querySelectorAll("#navMenu a").forEach(function (link) {
+    const navLinks = navMenu.querySelectorAll(".nav-link");
+
+    navLinks.forEach(function (link) {
+
         link.addEventListener("click", function () {
-            navMenu.classList.remove("active");
-        });
-    });
-
-    // PILIH SEPEDA
-    const bikeButtons = document.querySelectorAll(".btn-select");
-
-    bikeButtons.forEach(function (button) {
-
-        button.addEventListener("click", function () {
-
-            const bikeName = this.dataset.bike;
-            const bikePrice = Number(this.dataset.price);
-
-            const selectedBike = {
-                nama: bikeName,
-                harga: bikePrice
-            };
-
-            localStorage.setItem(
-                "selectedBike",
-                JSON.stringify(selectedBike)
-            );
-
-            alert(
-                "Kamu memilih " + bikeName +
-                "\nHarga: Rp" +
-                bikePrice.toLocaleString("id-ID") +
-                " / jam\n\nPilihan berhasil disimpan."
-            );
-
-            // Login dan proses booking akan dihubungkan
-            // setelah halaman pelanggan selesai dibuat.
+            navMenu.classList.remove("show");
+            menuToggle.setAttribute("aria-expanded", "false");
         });
 
     });
 
-    console.log("SaVi Ride Frontend berhasil dijalankan!");
+}
+
+
+// TAHUN OTOMATIS
+
+const currentYear = document.getElementById("currentYear");
+
+if (currentYear) {
+    currentYear.textContent = new Date().getFullYear();
+}
+
+
+// NAVBAR ACTIVE LINK
+
+const sections = document.querySelectorAll("main section[id]");
+const navigationLinks = document.querySelectorAll(".nav-link");
+
+window.addEventListener("scroll", function () {
+
+    let currentSection = "";
+
+    sections.forEach(function (section) {
+
+        const sectionTop = section.offsetTop - 130;
+        const sectionBottom = sectionTop + section.offsetHeight;
+
+        if (
+            window.scrollY >= sectionTop &&
+            window.scrollY < sectionBottom
+        ) {
+            currentSection = section.id;
+        }
+
+    });
+
+    navigationLinks.forEach(function (link) {
+
+        link.classList.remove("active");
+
+        if (link.getAttribute("href") === "#" + currentSection) {
+            link.classList.add("active");
+        }
+
+    });
 
 });
+
