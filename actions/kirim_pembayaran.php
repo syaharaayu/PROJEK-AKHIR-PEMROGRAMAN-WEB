@@ -23,22 +23,23 @@ if (
     die("Data pembayaran tidak valid.");
 }
 
+$folder_upload = "../uploads/bukti_pembayaran/";
+$nama_file = null;
+$file_tersimpan = false;
+
 mysqli_begin_transaction($conn);
 
 try {
-    // Pastikan booking milik penyewa dan masih menunggu pembayaran
+    // 1. Periksa booking milik penyewa
     $query = "
-        SELECT id_booking, total_harga, total_deposit, status
+        SELECT id_booking, total_harga, total_deposit,
+               status, batas_pembayaran
         FROM bookings
         WHERE id_booking = ? AND id_user = ?
         FOR UPDATE
     ";
 
     $stmt = mysqli_prepare($conn, $query);
-    if (!$stmt) {
-        throw new Exception(mysqli_error($conn));
-    }
-
     mysqli_stmt_bind_param($stmt, "ii", $id_booking, $id_user);
     mysqli_stmt_execute($stmt);
 
@@ -53,7 +54,15 @@ try {
         throw new Exception("Pemesanan tidak sedang menunggu pembayaran.");
     }
 
-    // Cegah pembayaran ganda yang masih menunggu atau sudah berhasil
+    // 2. Periksa batas pembayaran
+    if (
+        !empty($booking["batas_pembayaran"]) &&
+        strtotime($booking["batas_pembayaran"]) < time()
+    ) {
+        throw new Exception("Batas waktu pembayaran sudah berakhir.");
+    }
+
+    // 3. Cegah pengajuan pembayaran ganda
     $query = "
         SELECT id_payment
         FROM payments
@@ -70,33 +79,87 @@ try {
     mysqli_stmt_close($stmt);
 
     if ($paymentAda) {
-        throw new Exception("Data pembayaran untuk pemesanan ini sudah dikirim.");
+        throw new Exception("Pembayaran untuk pemesanan ini sudah diajukan.");
     }
 
+    // 4. Validasi bukti pembayaran
+    if (in_array($metode, ["transfer", "qris"], true)) {
+
+        if (
+            !isset($_FILES["bukti_pembayaran"]) ||
+            $_FILES["bukti_pembayaran"]["error"] !== UPLOAD_ERR_OK
+        ) {
+            throw new Exception("Bukti pembayaran wajib diunggah.");
+        }
+
+        $file = $_FILES["bukti_pembayaran"];
+
+        if ($file["size"] > 2 * 1024 * 1024) {
+            throw new Exception("Ukuran bukti pembayaran maksimal 2 MB.");
+        }
+
+        $finfo = new finfo(FILEINFO_MIME_TYPE);
+        $mime = $finfo->file($file["tmp_name"]);
+
+        $format_diizinkan = [
+            "image/jpeg" => "jpg",
+            "image/png" => "png",
+            "image/webp" => "webp"
+        ];
+
+        if (!isset($format_diizinkan[$mime])) {
+            throw new Exception("Format bukti harus JPG, PNG, atau WEBP.");
+        }
+
+        if (!is_dir($folder_upload)) {
+            throw new Exception("Folder penyimpanan bukti tidak ditemukan.");
+        }
+
+        $nama_file = "bukti_" . $id_booking . "_" .
+                     bin2hex(random_bytes(8)) . "." .
+                     $format_diizinkan[$mime];
+
+        $tujuan_file = $folder_upload . $nama_file;
+
+        if (!move_uploaded_file($file["tmp_name"], $tujuan_file)) {
+            throw new Exception("Gagal menyimpan file bukti pembayaran.");
+        }
+
+        $file_tersimpan = true;
+    }
+
+    // 5. Hitung total tagihan
     $jumlah_bayar = (float)$booking["total_harga"]
                   + (float)$booking["total_deposit"];
 
-    // Simpan pembayaran dengan status menunggu verifikasi
+    // 6. Simpan pembayaran
     $query = "
-        INSERT INTO payments
-            (id_booking, metode_pembayaran, kode_referensi,
-             jumlah_bayar, status)
-        VALUES (?, ?, ?, ?, 'menunggu')
+        INSERT INTO payments (
+            id_booking,
+            metode_pembayaran,
+            kode_referensi,
+            jumlah_bayar,
+            status,
+            bukti_pembayaran
+        )
+        VALUES (?, ?, ?, ?, 'menunggu', ?)
     ";
 
     $stmt = mysqli_prepare($conn, $query);
+
     if (!$stmt) {
         throw new Exception(mysqli_error($conn));
     }
 
     mysqli_stmt_bind_param(
-    $stmt,
-    "issd",
-    $id_booking,
-    $metode,
-    $kode_referensi,
-    $jumlah_bayar
-);
+        $stmt,
+        "issds",
+        $id_booking,
+        $metode,
+        $kode_referensi,
+        $jumlah_bayar,
+        $nama_file
+    );
 
     if (!mysqli_stmt_execute($stmt)) {
         throw new Exception(mysqli_stmt_error($stmt));
@@ -106,10 +169,24 @@ try {
 
     mysqli_commit($conn);
 
-    header("Location: ../penyewa/pembayaran.php?id_booking=" . $id_booking . "&status=terkirim");
+    header(
+        "Location: ../penyewa/pembayaran.php?id_booking=" .
+        $id_booking . "&status=terkirim"
+    );
     exit;
 
 } catch (Throwable $e) {
+
     mysqli_rollback($conn);
-    die("Pembayaran gagal dikirim: " . htmlspecialchars($e->getMessage()));
+
+    // Hapus file jika transaksi database gagal
+    if ($file_tersimpan && isset($tujuan_file) && file_exists($tujuan_file)) {
+        unlink($tujuan_file);
+    }
+
+    die(
+        "Pembayaran gagal dikirim: " .
+        htmlspecialchars($e->getMessage())
+    );
 }
+?>

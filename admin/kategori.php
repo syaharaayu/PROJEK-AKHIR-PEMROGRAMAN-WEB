@@ -1,13 +1,18 @@
 
 <?php
-session_start();
-require_once __DIR__ . '/../config/database.php';
+require_once "../includes/auth.php";
+require_once "../config/database.php";
 
+wajibRole("admin");
+
+$namaAdmin = $_SESSION["nama"] ?? "Administrator";
+
+// Mengambil kategori, jumlah sepeda, harga sewa, dan deposit
 $query = "
     SELECT
         c.id_kategori,
         c.nama_kategori,
-        COUNT(b.id_sepeda) AS jumlah_sepeda,
+        COUNT(DISTINCT b.id_sepeda) AS jumlah_sepeda,
         MIN(cr.harga_per_jam) AS harga_per_jam,
         MIN(cr.jumlah_deposit) AS jumlah_deposit
     FROM bike_categories c
@@ -33,7 +38,14 @@ while ($row = mysqli_fetch_assoc($result)) {
 }
 
 function rupiah($angka) {
-    return 'Rp' . number_format((float)$angka, 0, ',', '.');
+    return 'Rp' . number_format((float) $angka, 0, ',', '.');
+}
+
+$totalKategori = count($kategori);
+$totalSepeda = 0;
+
+foreach ($kategori as $item) {
+    $totalSepeda += (int) $item["jumlah_sepeda"];
 }
 ?>
 
@@ -42,76 +54,40 @@ function rupiah($angka) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Kategori Sepeda - SaVi Ride</title>
+
+    <title>Kategori Sepeda | SaVi Ride</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
     <style>
         * {
             margin: 0;
             padding: 0;
             box-sizing: border-box;
-            font-family: Arial, sans-serif;
         }
 
         body {
-            background: #f4f7fc;
-            color: #26344a;
+            font-family: 'Poppins', sans-serif;
+            color: #356da9;
+            background: linear-gradient(
+                135deg,
+                #dceeff 0%,
+                #eaf1ff 38%,
+                #f8e8f0 72%,
+                #ffe4ed 100%
+            );
+            background-attachment: fixed;
+            min-height: 100vh;
         }
 
-        .sidebar {
-            width: 245px;
-            height: 100vh;
-            position: fixed;
-            left: 0;
-            top: 0;
-            background: white;
-            padding: 27px 18px;
-            box-shadow: 3px 0 15px rgba(0,0,0,.05);
-        }
-
-        .brand {
-            font-size: 25px;
-            font-weight: bold;
-            color: #3979cf;
-        }
-
-        .brand span {
-            color: #ef8eb8;
-        }
-
-        .role {
-            color: #8995a8;
-            font-size: 12px;
-            margin-top: 7px;
-            margin-bottom: 35px;
-        }
-
-        .menu-title {
-            color: #a0aabb;
-            font-size: 11px;
-            font-weight: bold;
-            margin: 20px 0 12px;
-        }
-
-        .menu a {
-            display: block;
-            padding: 12px 13px;
-            margin-bottom: 7px;
+        a {
             text-decoration: none;
-            color: #65738a;
-            border-radius: 9px;
-            font-size: 14px;
-        }
-
-        .menu a:hover,
-        .menu a.active {
-            background: #eaf3ff;
-            color: #3979cf;
-            font-weight: bold;
         }
 
         .main {
-            margin-left: 245px;
-            padding: 30px;
+            margin-left: 255px;
+            padding: 32px;
+            min-height: 100vh;
         }
 
         .topbar {
@@ -119,58 +95,108 @@ function rupiah($angka) {
             justify-content: space-between;
             align-items: center;
             gap: 15px;
-            margin-bottom: 28px;
+            margin-bottom: 30px;
         }
 
         .topbar h1 {
-            font-size: 24px;
-            color: #263f63;
+            font-size: 25px;
+            font-weight: 800;
+            color: #356da9;
         }
 
-        .admin-label {
-            background: white;
-            color: #3979cf;
-            padding: 11px 17px;
-            border-radius: 10px;
+        .topbar p {
             font-size: 13px;
-            font-weight: bold;
+            color: #6686a9;
+            margin-top: 5px;
         }
 
-        .intro {
+        .admin-profile {
+            background: rgba(255, 255, 255, .85);
+            padding: 11px 18px;
+            border-radius: 14px;
+            font-size: 13px;
+            font-weight: 700;
+            color: #356da9;
+            box-shadow: 0 5px 18px rgba(93, 130, 170, .12);
+        }
+
+        .welcome {
             background: linear-gradient(120deg, #3979cf, #6da2e9);
-            padding: 25px;
-            border-radius: 16px;
+            padding: 28px 32px;
+            border-radius: 22px;
             color: white;
             margin-bottom: 25px;
+            box-shadow: 0 7px 22px rgba(57, 121, 207, .16);
         }
 
-        .intro h2 {
-            margin-bottom: 9px;
+        .welcome h2 {
             font-size: 21px;
+            font-weight: 800;
+            margin-bottom: 8px;
         }
 
-        .intro p {
-            font-size: 14px;
-            line-height: 1.7;
+        .welcome p {
+            font-size: 13px;
+            line-height: 1.8;
+            opacity: .95;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 18px;
+            margin-bottom: 28px;
+        }
+
+        .stat-card {
+            background: rgba(255, 255, 255, .9);
+            padding: 22px;
+            border-radius: 18px;
+            box-shadow: 0 6px 20px rgba(93, 130, 170, .12);
+        }
+
+        .stat-card .label {
+            font-size: 12px;
+            font-weight: 700;
+            color: #8199b5;
+            margin-bottom: 10px;
+        }
+
+        .stat-card .number {
+            font-size: 27px;
+            font-weight: 800;
+            color: #356da9;
+        }
+
+        .section-title {
+            font-size: 19px;
+            font-weight: 800;
+            color: #356da9;
+            margin-bottom: 17px;
         }
 
         .category-grid {
             display: grid;
             grid-template-columns: repeat(3, 1fr);
-            gap: 20px;
+            gap: 18px;
             margin-bottom: 28px;
         }
 
         .category-card {
-            background: white;
-            border-radius: 15px;
+            background: rgba(255, 255, 255, .92);
+            border-radius: 18px;
             padding: 23px;
-            box-shadow: 0 4px 15px rgba(0,0,0,.04);
+            box-shadow: 0 6px 20px rgba(93, 130, 170, .10);
             border-top: 4px solid #3979cf;
+            transition: .2s;
         }
 
         .category-card:nth-child(even) {
             border-top-color: #ef8eb8;
+        }
+
+        .category-card:hover {
+            transform: translateY(-3px);
         }
 
         .category-icon {
@@ -179,37 +205,42 @@ function rupiah($angka) {
             display: flex;
             align-items: center;
             justify-content: center;
-            border-radius: 12px;
+            border-radius: 13px;
             background: #eaf3ff;
-            font-size: 24px;
+            color: #3979cf;
+            font-size: 20px;
+            font-weight: 800;
             margin-bottom: 17px;
         }
 
         .category-card:nth-child(even) .category-icon {
             background: #fff0f6;
+            color: #df6d9f;
         }
 
         .category-card h3 {
-            color: #263f63;
-            font-size: 17px;
+            color: #356da9;
+            font-size: 16px;
+            font-weight: 800;
             margin-bottom: 15px;
         }
 
         .category-info {
-            padding: 10px 0;
-            border-bottom: 1px solid #edf0f5;
+            padding: 11px 0;
+            border-bottom: 1px solid #edf1f7;
             display: flex;
             justify-content: space-between;
+            align-items: center;
             gap: 10px;
-            font-size: 13px;
+            font-size: 12px;
         }
 
         .category-info:last-child {
             border-bottom: none;
         }
 
-        .category-info span:first-child {
-            color: #8995a8;
+        .category-info span {
+            color: #8199b5;
         }
 
         .category-info strong {
@@ -217,16 +248,18 @@ function rupiah($angka) {
             text-align: right;
         }
 
-        .table-panel {
-            background: white;
+        .table-container {
+            background: rgba(255, 255, 255, .92);
+            border: 1px solid rgba(255, 255, 255, .8);
+            border-radius: 18px;
             padding: 23px;
-            border-radius: 15px;
-            box-shadow: 0 4px 15px rgba(0,0,0,.03);
+            box-shadow: 0 6px 20px rgba(93, 130, 170, .12);
         }
 
-        .table-panel h2 {
-            color: #263f63;
-            font-size: 19px;
+        .table-container h2 {
+            color: #356da9;
+            font-size: 17px;
+            font-weight: 800;
             margin-bottom: 20px;
         }
 
@@ -240,60 +273,51 @@ function rupiah($angka) {
             min-width: 600px;
         }
 
-        th, td {
-            padding: 14px;
-            text-align: left;
-            border-bottom: 1px solid #edf0f5;
-            font-size: 13px;
-        }
-
         th {
-            background: #eaf3ff;
-            color: #245da9;
+            text-align: left;
+            padding: 14px;
+            font-size: 11px;
+            color: #8199b5;
+            border-bottom: 1px solid #edf1f7;
+            white-space: nowrap;
         }
 
         td {
-            color: #65738a;
+            padding: 15px 14px;
+            font-size: 12px;
+            font-weight: 600;
+            color: #52779e;
+            border-bottom: 1px solid #f1f4f8;
+        }
+
+        tbody tr:hover {
+            background: #fbfdff;
         }
 
         .empty {
             text-align: center;
-            padding: 25px;
-            color: #8995a8;
-        }
-
-        .back {
-            display: inline-block;
-            margin-top: 20px;
-            color: #3979cf;
-            text-decoration: none;
-            font-size: 14px;
-            font-weight: bold;
+            padding: 28px;
+            color: #91a9c5;
+            font-size: 12px;
         }
 
         .footer {
             text-align: center;
-            color: #9aa5b5;
-            font-size: 12px;
-            margin-top: 30px;
+            color: #91a9c5;
+            font-size: 11px;
+            margin-top: 28px;
         }
 
-        @media (max-width: 1000px) {
+        @media (max-width: 1100px) {
             .category-grid {
                 grid-template-columns: repeat(2, 1fr);
             }
         }
 
-        @media (max-width: 800px) {
-            .sidebar {
-                width: 100%;
-                height: auto;
-                position: relative;
-            }
-
+        @media (max-width: 750px) {
             .main {
                 margin-left: 0;
-                padding: 20px 15px;
+                padding: 20px;
             }
 
             .topbar {
@@ -303,7 +327,8 @@ function rupiah($angka) {
         }
 
         @media (max-width: 550px) {
-            .category-grid {
+            .category-grid,
+            .stats {
                 grid-template-columns: 1fr;
             }
         }
@@ -312,40 +337,22 @@ function rupiah($angka) {
 
 <body>
 
-<aside class="sidebar">
-    <div class="brand">SaVi<span>Ride</span></div>
-    <div class="role">ADMIN PANEL</div>
-
-    <div class="menu-title">DASHBOARD</div>
-    <nav class="menu">
-        <a href="index.php">Dashboard</a>
-    </nav>
-
-    <div class="menu-title">MANAJEMEN DATA</div>
-    <nav class="menu">
-        <a href="sepeda.php">Kelola Sepeda</a>
-        <a href="kategori.php" class="active">Kategori Sepeda</a>
-        <a href="penyewaan.php">Data Penyewaan</a>
-        <a href="pelanggan.php">Data Pelanggan</a>
-        <a href="pegawai.php">Data Pegawai</a>
-        <a href="pembayaran.php">Data Pembayaran</a>
-        <a href="laporan.php">Laporan</a>
-    </nav>
-
-    <div class="menu-title">AKUN</div>
-    <nav class="menu">
-        <a href="../logout.php">Keluar</a>
-    </nav>
-</aside>
+<?php require_once "../includes/sidebar_admin.php"; ?>
 
 <main class="main">
 
     <header class="topbar">
-        <h1>Kategori Sepeda</h1>
-        <div class="admin-label">Administrator SaVi Ride</div>
+        <div>
+            <h1>Kategori Sepeda</h1>
+            <p>Kelola informasi kategori dan tarif sepeda SaVi Ride.</p>
+        </div>
+
+        <div class="admin-profile">
+            <?= htmlspecialchars($namaAdmin); ?>
+        </div>
     </header>
 
-    <section class="intro">
+    <section class="welcome">
         <h2>Manajemen Kategori dan Tarif</h2>
         <p>
             Lihat kategori sepeda, jumlah unit, harga sewa per jam,
@@ -353,65 +360,91 @@ function rupiah($angka) {
         </p>
     </section>
 
+    <section class="stats">
+
+        <div class="stat-card">
+            <div class="label">TOTAL KATEGORI</div>
+            <div class="number"><?= $totalKategori; ?></div>
+        </div>
+
+        <div class="stat-card">
+            <div class="label">TOTAL UNIT SEPEDA</div>
+            <div class="number"><?= $totalSepeda; ?></div>
+        </div>
+
+    </section>
+
+    <h2 class="section-title">Ringkasan Kategori Sepeda</h2>
+
     <section class="category-grid">
 
-        <?php
-        $icons = [
-            'Sepeda Gunung' => '🚵',
-            'Sepeda Lipat' => '🚲',
-            'Sepeda Listrik' => '⚡'
-        ];
-        ?>
-
         <?php foreach ($kategori as $item): ?>
+
+            <?php
+            $namaKategori = $item["nama_kategori"];
+
+            $inisial = "S";
+
+            if (stripos($namaKategori, "Gunung") !== false) {
+                $inisial = "G";
+            } elseif (stripos($namaKategori, "Lipat") !== false) {
+                $inisial = "L";
+            } elseif (stripos($namaKategori, "Listrik") !== false) {
+                $inisial = "E";
+            }
+            ?>
+
             <article class="category-card">
 
                 <div class="category-icon">
-                    <?= $icons[$item['nama_kategori']] ?? '🚲' ?>
+                    <?= htmlspecialchars($inisial); ?>
                 </div>
 
                 <h3>
-                    <?= htmlspecialchars($item['nama_kategori']) ?>
+                    <?= htmlspecialchars($namaKategori); ?>
                 </h3>
 
                 <div class="category-info">
                     <span>Jumlah Sepeda</span>
                     <strong>
-                        <?= (int)$item['jumlah_sepeda'] ?> Unit
+                        <?= (int) $item["jumlah_sepeda"]; ?> Unit
                     </strong>
                 </div>
 
                 <div class="category-info">
                     <span>Harga Sewa</span>
                     <strong>
-                        <?= $item['harga_per_jam'] !== null
-                            ? rupiah($item['harga_per_jam']) . '/jam'
-                            : '-' ?>
+                        <?= $item["harga_per_jam"] !== null
+                            ? rupiah($item["harga_per_jam"]) . "/jam"
+                            : "-"; ?>
                     </strong>
                 </div>
 
                 <div class="category-info">
                     <span>Deposit</span>
                     <strong>
-                        <?= $item['jumlah_deposit'] !== null
-                            ? rupiah($item['jumlah_deposit'])
-                            : '-' ?>
+                        <?= $item["jumlah_deposit"] !== null
+                            ? rupiah($item["jumlah_deposit"])
+                            : "-"; ?>
                     </strong>
                 </div>
 
             </article>
+
         <?php endforeach; ?>
 
-        <?php if (count($kategori) === 0): ?>
-            <p>Belum ada kategori sepeda.</p>
+        <?php if ($totalKategori === 0): ?>
+            <p class="empty">Belum ada kategori sepeda.</p>
         <?php endif; ?>
 
     </section>
 
-    <section class="table-panel">
+    <section class="table-container">
+
         <h2>Daftar Kategori Sepeda</h2>
 
         <div class="table-wrapper">
+
             <table>
                 <thead>
                     <tr>
@@ -424,43 +457,63 @@ function rupiah($angka) {
                 </thead>
 
                 <tbody>
-                    <?php if (count($kategori) > 0): ?>
+
+                    <?php if ($totalKategori > 0): ?>
+
                         <?php foreach ($kategori as $i => $item): ?>
+
                             <tr>
-                                <td><?= $i + 1 ?></td>
-                                <td><?= htmlspecialchars($item['nama_kategori']) ?></td>
-                                <td><?= (int)$item['jumlah_sepeda'] ?> Unit</td>
+                                <td><?= $i + 1; ?></td>
+
                                 <td>
-                                    <?= $item['harga_per_jam'] !== null
-                                        ? rupiah($item['harga_per_jam'])
-                                        : '-' ?>
+                                    <?= htmlspecialchars($item["nama_kategori"]); ?>
                                 </td>
+
                                 <td>
-                                    <?= $item['jumlah_deposit'] !== null
-                                        ? rupiah($item['jumlah_deposit'])
-                                        : '-' ?>
+                                    <?= (int) $item["jumlah_sepeda"]; ?> Unit
+                                </td>
+
+                                <td>
+                                    <?= $item["harga_per_jam"] !== null
+                                        ? rupiah($item["harga_per_jam"])
+                                        : "-"; ?>
+                                </td>
+
+                                <td>
+                                    <?= $item["jumlah_deposit"] !== null
+                                        ? rupiah($item["jumlah_deposit"])
+                                        : "-"; ?>
                                 </td>
                             </tr>
+
                         <?php endforeach; ?>
+
                     <?php else: ?>
+
                         <tr>
                             <td colspan="5" class="empty">
                                 Belum ada data kategori.
                             </td>
                         </tr>
+
                     <?php endif; ?>
+
                 </tbody>
             </table>
+
         </div>
+
     </section>
 
-    <a href="index.php" class="back">← Kembali ke Dashboard</a>
-
-    <footer class="footer">
-        © 2026 SaVi Ride - Padang Rental Bike. All Rights Reserved.
-    </footer>
+    <div class="footer">
+        SaVi Ride - Administrator Panel
+    </div>
 
 </main>
 
 </body>
 </html>
+
+<?php
+mysqli_free_result($result);
+?>

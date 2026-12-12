@@ -9,7 +9,7 @@ if (!empty($_SESSION["id_user"])) {
     $role = $_SESSION["role"] ?? "";
 
     if ($role === "admin") {
-        header("Location: admin/dashboard.php");
+        header("Location: admin/index.php");
         exit;
     } elseif ($role === "karyawan") {
         header("Location: karyawan/dashboard.php");
