@@ -53,20 +53,15 @@ if (!$data) {
 }
 
 // Hitung keterlambatan
-$waktu_sekarang = new DateTime();
-$batas_pengembalian = new DateTime($data["waktu_selesai_aktual"]);
+$batas = strtotime($data["waktu_selesai_aktual"]);
+$sekarang = time();
 
-$selisih = $batas_pengembalian->diff($waktu_sekarang);
+$keterlambatan = 0;
 
-if ($waktu_sekarang > $batas_pengembalian) {
-    $keterlambatan = ((int) $selisih->days * 24)
-                   + (int) $selisih->h;
-
-    if ((int) $selisih->i > 0 || (int) $selisih->s > 0) {
-        $keterlambatan++;
-    }
-} else {
-    $keterlambatan = 0;
+if ($sekarang > $batas) {
+    $keterlambatan = (int) ceil(
+        ($sekarang - $batas) / 3600
+    );
 }
 
 // Gunakan harga sewa yang tersimpan saat booking

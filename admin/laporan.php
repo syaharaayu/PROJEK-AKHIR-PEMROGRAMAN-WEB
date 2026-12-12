@@ -7,10 +7,8 @@ wajibRole("admin");
 
 date_default_timezone_set("Asia/Jakarta");
 
-// ==========================================
-// 1. FILTER DAN VALIDASI TANGGAL
-// ==========================================
 
+// 1. FILTER DAN VALIDASI TANGGAL
 $tanggal_awal = $_GET["tanggal_awal"] ?? "";
 $tanggal_akhir = $_GET["tanggal_akhir"] ?? "";
 
@@ -33,10 +31,8 @@ if (
     die("Filter tanggal tidak valid.");
 }
 
-// ==========================================
-// 2. FUNGSI TOTAL KEUANGAN
-// ==========================================
 
+// 2. FUNGSI TOTAL KEUANGAN
 function ambilTotal($conn, $query, $kolomTanggal, $tanggal_awal, $tanggal_akhir) {
     if ($tanggal_awal !== "") {
         $query .= " AND DATE($kolomTanggal) >= ?";
@@ -69,10 +65,8 @@ function ambilTotal($conn, $query, $kolomTanggal, $tanggal_awal, $tanggal_akhir)
     return (float)($data["total"] ?? 0);
 }
 
-// ==========================================
-// 3. RINGKASAN KEUANGAN
-// ==========================================
 
+// 3. RINGKASAN KEUANGAN
 // Pendapatan sewa saja, tidak termasuk deposit.
 // Menggunakan total_harga dari bookings.
 $total_sewa = ambilTotal(
@@ -139,10 +133,8 @@ $total_deposit_ditahan = ambilTotal(
 // Total pemasukan sewa dan denda
 $total_pemasukan = $total_sewa + $total_denda;
 
-// ==========================================
-// 4. RINCIAN TRANSAKSI
-// ==========================================
 
+// 4. RINCIAN TRANSAKSI
 $query = "
     SELECT
         b.id_booking,

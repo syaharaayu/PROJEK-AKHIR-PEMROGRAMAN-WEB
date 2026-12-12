@@ -59,24 +59,36 @@ try {
     mysqli_stmt_execute($stmt);
     mysqli_stmt_close($stmt);
 
+    // Ubah pembayaran yang masih menunggu menjadi gagal
+    $query = "
+        UPDATE payments
+        SET status = 'gagal'
+        WHERE id_booking = ?
+        AND status = 'menunggu'
+    ";
+
+    $stmt = mysqli_prepare($conn, $query);
+    mysqli_stmt_bind_param($stmt, "i", $id_booking);
+    mysqli_stmt_execute($stmt);
+    mysqli_stmt_close($stmt);
+
     // Catat aktivitas pembatalan
-  $aktivitas = "Membatalkan pemesanan";
-$detail = "Penyewa membatalkan booking dengan ID " . $id_booking;
+    $aktivitas = "Membatalkan pemesanan";
+    $detail = "Penyewa membatalkan booking dengan ID " . $id_booking;
 
-$query = "
-    INSERT INTO activity_logs (id_user, aktivitas, detail)
-    VALUES (?, ?, ?)
-";
+    $query = "
+        INSERT INTO activity_logs (id_user, aktivitas, detail)
+        VALUES (?, ?, ?)
+    ";
 
-$stmt = mysqli_prepare($conn, $query);
-mysqli_stmt_bind_param(
-    $stmt,
-    "iss",
-    $id_user,
-    $aktivitas,
-    $detail
-);
-
+    $stmt = mysqli_prepare($conn, $query);
+    mysqli_stmt_bind_param(
+        $stmt,
+        "iss",
+        $id_user,
+        $aktivitas,
+        $detail
+    );
     mysqli_stmt_execute($stmt);
     mysqli_stmt_close($stmt);
 

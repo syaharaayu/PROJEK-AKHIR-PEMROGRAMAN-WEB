@@ -119,10 +119,10 @@ if (!$result) {
                             $payment["status_booking"] === "menunggu_pembayaran"
                         ): ?>
 
-                            <form
-                                action="../actions/verifikasi_pembayaran.php"
-                                method="POST"
-                            >
+                                <form
+                                     action="../actions/proses_pembayaran.php"
+                                     method="POST"
+                                >
                                 <input
                                     type="hidden"
                                     name="id_payment"

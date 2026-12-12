@@ -44,10 +44,15 @@ if ($status !== "") {
     $params[] = $status;
 }
 
-if ($tanggal_awal !== "" && $tanggal_akhir !== "") {
-    $where .= " AND DATE(d.tanggal_pengembalian) BETWEEN ? AND ? ";
-    $types .= "ss";
+if ($tanggal_awal !== "") {
+    $where .= " AND DATE(d.tanggal_pengembalian) >= ? ";
+    $types .= "s";
     $params[] = $tanggal_awal;
+}
+
+if ($tanggal_akhir !== "") {
+    $where .= " AND DATE(d.tanggal_pengembalian) <= ? ";
+    $types .= "s";
     $params[] = $tanggal_akhir;
 }
 
@@ -205,7 +210,7 @@ function rupiah($angka) {
             <th>Sepeda</th>
             <th>Deposit Awal</th>
             <th>Dikembalikan</th>
-            <th>Dip potong</th>
+            <th>Dipotong</th>
             <th>Status</th>
             <th>Tanggal Pengembalian</th>
             <th>Aksi</th>

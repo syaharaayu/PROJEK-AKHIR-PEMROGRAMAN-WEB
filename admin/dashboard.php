@@ -78,7 +78,6 @@ $total_pembayaran = hitungData($conn, "SELECT COUNT(*) AS total FROM payments WH
     <li><a href="denda.php">Kelola Denda</a>
     <li><a href="syarat_ketentuan.php">Kelola Syarat dan Ketentuan</a></li>
     <li><a href="riwayat_deposit.php">Riwayat Deposit</a></li>
-    <li><a href="../index.html">Lihat Website</a></li>
     <li><a href="../actions/logout.php">Logout</a></li>
 </ul>
 

@@ -277,21 +277,36 @@ try {
 
     // Catat waktu sewa aktual
     $stmt = mysqli_prepare($conn, "
-        UPDATE booking_items
-        SET
-            waktu_mulai_aktual = NOW(),
-            waktu_selesai_aktual =
-                DATE_ADD(NOW(), INTERVAL durasi_jam HOUR)
-        WHERE id_booking_item = ?
+    UPDATE booking_items
+    SET
+        waktu_mulai_aktual = NOW(),
+        waktu_selesai_aktual =
+            DATE_ADD(NOW(), INTERVAL durasi_jam HOUR)
+    WHERE id_booking_item = ?
     ");
 
-    mysqli_stmt_bind_param($stmt, "i", $id_booking_item);
+mysqli_stmt_bind_param($stmt, "i", $id_booking_item);
 
-    if (!mysqli_stmt_execute($stmt)) {
-        throw new Exception("Gagal memperbarui waktu sewa.");
-    }
+if (!mysqli_stmt_execute($stmt)) {
+    throw new Exception("Gagal memperbarui waktu sewa.");
+}
 
-    mysqli_stmt_close($stmt);
+mysqli_stmt_close($stmt);
+
+// Ubah status sepeda menjadi disewa
+$stmt = mysqli_prepare($conn, "
+    UPDATE bikes
+    SET status = 'disewa'
+    WHERE id_sepeda = ?
+");
+
+mysqli_stmt_bind_param($stmt, "i", $item["id_sepeda"]);
+
+if (!mysqli_stmt_execute($stmt)) {
+    throw new Exception("Gagal memperbarui status sepeda.");
+}
+
+mysqli_stmt_close($stmt);
 
     // Periksa seluruh item booking
     $stmt = mysqli_prepare($conn, "

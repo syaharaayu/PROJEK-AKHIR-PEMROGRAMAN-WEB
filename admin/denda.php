@@ -184,9 +184,13 @@ function rupiah($angka) {
 
                             <button type="submit">Tandai Sudah Dibayar</button>
                         </form>
-                    <?php else: ?>
-                        Sudah diproses
-                    <?php endif; ?>
+                    <?php elseif ($denda["status_pembayaran"] === "dipotong_deposit"): ?>
+                     Dipotong dari Deposit
+                <?php elseif ($denda["status_pembayaran"] === "sudah_dibayar"): ?>
+                    Sudah Dibayar
+                <?php else: ?>
+                    Sudah Diproses
+                <?php endif; ?>
                 </td>
             </tr>
         <?php endwhile; ?>
