@@ -1,127 +1,168 @@
 
 <?php
-session_start();
-require_once __DIR__ . '/../config/database.php';
+require_once "../includes/auth.php";
+require_once "../config/database.php";
 
-$pemesanan = $_SESSION['pemesanan'] ?? null;
+wajibRole("penyewa");
 
-if (!$pemesanan) {
-    header("Location: ../sepeda.html");
-    exit;
+$id_booking = (int) ($_GET["id_booking"] ?? 0);
+$id_user = (int) $_SESSION["id_user"];
+
+if ($id_booking <= 0) {
+    die("ID pemesanan tidak valid.");
 }
 
-function rupiah($angka) {
-    return 'Rp' . number_format((float)$angka, 0, ',', '.');
+// Ambil data booking milik penyewa
+$query = "
+    SELECT
+        id_booking,
+        kode_booking,
+        total_harga,
+        total_deposit,
+        status
+    FROM bookings
+    WHERE id_booking = ? AND id_user = ?
+    LIMIT 1
+";
+
+$stmt = mysqli_prepare($conn, $query);
+mysqli_stmt_bind_param($stmt, "ii", $id_booking, $id_user);
+mysqli_stmt_execute($stmt);
+
+$result = mysqli_stmt_get_result($stmt);
+$booking = mysqli_fetch_assoc($result);
+mysqli_stmt_close($stmt);
+
+if (!$booking) {
+    die("Pemesanan tidak ditemukan.");
 }
 
-function e($value) {
-    return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
-}
+// Periksa apakah sudah ada pembayaran yang berhasil
+$query = "
+    SELECT id_payment
+    FROM payments
+    WHERE id_booking = ? AND status = 'berhasil'
+    LIMIT 1
+";
 
-$totalSewa = (float)($pemesanan['total_harga'] ?? 0);
-$totalDeposit = (float)($pemesanan['total_deposit'] ?? 0);
-$totalBayar = $totalSewa + $totalDeposit;
+$stmt = mysqli_prepare($conn, $query);
+mysqli_stmt_bind_param($stmt, "i", $id_booking);
+mysqli_stmt_execute($stmt);
+
+$result_payment = mysqli_stmt_get_result($stmt);
+$sudah_dibayar = mysqli_num_rows($result_payment) > 0;
+mysqli_stmt_close($stmt);
+
+$total_tagihan = (float) $booking["total_harga"]
+               + (float) $booking["total_deposit"];
 ?>
 
 <!DOCTYPE html>
 <html lang="id">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Pembayaran - SaVi Ride</title>
-
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-
-<style>
-*{box-sizing:border-box;margin:0;padding:0}
-body{font-family:Poppins,sans-serif;background:#f4f8ff;color:#34445a;padding:25px 15px}
-nav{max-width:720px;margin:0 auto 25px;color:#3979cf;font-size:24px;font-weight:800}
-.container{max-width:720px;margin:auto}
-.card{background:white;padding:30px;border-radius:18px;box-shadow:0 8px 30px rgba(40,90,150,.08)}
-h1{color:#245da9;margin-bottom:8px}
-.subtitle{color:#718096;line-height:1.7;margin-bottom:22px}
-.kode{background:#eaf3ff;color:#245da9;padding:15px;border-radius:10px;font-weight:700;overflow-wrap:anywhere;margin-bottom:20px}
-.info{display:flex;justify-content:space-between;gap:15px;padding:13px 0;border-bottom:1px solid #edf0f5}
-.info span{color:#718096}
-.info strong{text-align:right}
-.total{margin-top:20px;padding:20px;background:#fff0f6;border-radius:12px}
-.total span{color:#c44c83;font-weight:700}
-.total h2{color:#245da9;margin-top:8px}
-.notice{margin-top:20px;padding:16px;background:#eaf3ff;border-radius:10px;color:#245da9;line-height:1.7;font-size:13px}
-.btn{display:block;text-align:center;text-decoration:none;padding:14px;border-radius:9px;margin-top:15px;font-weight:700}
-.primary{background:#3979cf;color:white}
-.secondary{background:#fff0f6;color:#c44c83}
-footer{text-align:center;padding:25px;color:#8995a5;font-size:13px}
-@media(max-width:520px){.card{padding:20px}.info{align-items:flex-start;flex-direction:column}.info strong{text-align:left}}
-</style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pembayaran - SaVi Ride</title>
 </head>
-
 <body>
-<nav>SaVi Ride</nav>
 
-<div class="container">
-<div class="card">
+    <h1>Pembayaran Penyewaan</h1>
 
-<h1>Pembayaran</h1>
-<p class="subtitle">Periksa kembali rincian biaya pemesanan sepeda kamu.</p>
+    <p>
+        <a href="riwayat_pemesanan.php">Kembali ke Riwayat Pemesanan</a>
+    </p>
 
-<div class="kode">
-Kode Booking: <?= e($pemesanan['kode_booking'] ?? '-') ?>
-</div>
+    <h3>Rincian Tagihan</h3>
 
-<div class="info">
-    <span>Nama Penyewa</span>
-    <strong><?= e($pemesanan['nama'] ?? '-') ?></strong>
-</div>
+    <table border="1" cellpadding="10" cellspacing="0">
+        <tr>
+            <td>Kode Booking</td>
+            <td>
+                <?= htmlspecialchars($booking["kode_booking"]); ?>
+            </td>
+        </tr>
 
-<div class="info">
-    <span>Sepeda</span>
-    <strong><?= e($pemesanan['nama_sepeda'] ?? '-') ?></strong>
-</div>
+        <tr>
+            <td>Biaya Sewa</td>
+            <td>
+                Rp <?= number_format($booking["total_harga"], 0, ",", "."); ?>
+            </td>
+        </tr>
 
-<div class="info">
-    <span>Tanggal Penyewaan</span>
-    <strong><?= e($pemesanan['tanggal'] ?? '-') ?></strong>
-</div>
+        <tr>
+            <td>Deposit</td>
+            <td>
+                Rp <?= number_format($booking["total_deposit"], 0, ",", "."); ?>
+            </td>
+        </tr>
 
-<div class="info">
-    <span>Jam Mulai</span>
-    <strong><?= e($pemesanan['jam'] ?? '-') ?></strong>
-</div>
+        <tr>
+            <th>Total Tagihan</th>
+            <th>
+                Rp <?= number_format($total_tagihan, 0, ",", "."); ?>
+            </th>
+        </tr>
+    </table>
 
-<div class="info">
-    <span>Durasi</span>
-    <strong><?= e($pemesanan['durasi'] ?? '-') ?> jam</strong>
-</div>
+    <h3>Status Booking</h3>
+    <p><?= htmlspecialchars($booking["status"]); ?></p>
 
-<div class="info">
-    <span>Biaya Sewa</span>
-    <strong><?= rupiah($totalSewa) ?></strong>
-</div>
+    <?php if ($sudah_dibayar): ?>
 
-<div class="info">
-    <span>Deposit</span>
-    <strong><?= rupiah($totalDeposit) ?></strong>
-</div>
+        <p>Pembayaran untuk pemesanan ini sudah berhasil.</p>
 
-<div class="total">
-    <span>Total yang Perlu Dibayarkan</span>
-    <h2><?= rupiah($totalBayar) ?></h2>
-</div>
+    <?php elseif ($booking["status"] !== "menunggu_pembayaran"): ?>
 
-<div class="notice">
-    <strong>Status: Menunggu Pembayaran</strong><br>
-    Informasi metode pembayaran dan pengiriman bukti pembayaran
-    akan ditampilkan setelah integrasi pembayaran dengan database selesai.
-</div>
+        <p>Pemesanan ini tidak sedang menunggu pembayaran.</p>
 
-<a href="konfirmasi.php" class="btn primary">Kembali ke Konfirmasi</a>
-<a href="riwayat.php" class="btn secondary">Lihat Riwayat Pemesanan</a>
-<a href="../sepeda.html" class="btn secondary">Kembali ke Daftar Sepeda</a>
+    <?php else: ?>
 
-</div>
-</div>
+        <h3>Pilih Metode Pembayaran</h3>
 
-<footer>&copy; 2026 SaVi Ride - Padang Rental Bike</footer>
+        <form action="../actions/proses_pembayaran.php" method="POST">
+
+            <input
+                type="hidden"
+                name="id_booking"
+                value="<?= $booking["id_booking"]; ?>"
+            >
+
+            <label for="metode_pembayaran">
+                Metode Pembayaran:
+            </label>
+
+            <select name="metode_pembayaran" id="metode_pembayaran" required>
+                <option value="">-- Pilih Metode --</option>
+                <option value="tunai">Tunai</option>
+                <option value="transfer">Transfer</option>
+                <option value="qris">QRIS</option>
+            </select>
+
+            <br><br>
+
+            <label for="kode_referensi">
+                Kode Referensi (jika ada):
+            </label>
+
+            <input
+                type="text"
+                name="kode_referensi"
+                id="kode_referensi"
+                maxlength="100"
+            >
+
+            <br><br>
+
+            <button type="submit">Kirim Data Pembayaran</button>
+
+        </form>
+
+        <p>
+            Catatan: Pembayaran akan berstatus menunggu sampai
+            diverifikasi oleh petugas.
+        </p>
+
+    <?php endif; ?>
+
 </body>
 </html>

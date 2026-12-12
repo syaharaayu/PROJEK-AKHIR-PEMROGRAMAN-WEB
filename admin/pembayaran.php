@@ -1,7 +1,38 @@
 
 <?php
-session_start();
-require_once __DIR__ . '/../config/database.php';
+require_once "../includes/auth.php";
+require_once "../config/database.php";
+
+wajibRole("admin");
+
+// Ambil data pembayaran
+$query = "
+    SELECT
+        p.id_payment,
+        p.id_booking,
+        p.metode_pembayaran,
+        p.kode_referensi,
+        p.jumlah_bayar,
+        p.tanggal_bayar,
+        p.status AS status_pembayaran,
+        p.created_at,
+        b.kode_booking,
+        b.total_harga,
+        b.total_deposit,
+        b.batas_pembayaran,
+        b.status AS status_booking,
+        u.nama AS nama_penyewa
+    FROM payments p
+    JOIN bookings b ON p.id_booking = b.id_booking
+    JOIN users u ON b.id_user = u.id_user
+    ORDER BY p.created_at DESC
+";
+
+$result = mysqli_query($conn, $query);
+
+if (!$result) {
+    die("Gagal mengambil data: " . mysqli_error($conn));
+}
 ?>
 
 <!DOCTYPE html>
@@ -9,383 +40,133 @@ require_once __DIR__ . '/../config/database.php';
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Data Pembayaran - Admin SaVi Ride</title>
-
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-            font-family: Arial, sans-serif;
-        }
-
-        body {
-            background: #f4f7fc;
-            color: #26344a;
-        }
-
-        .sidebar {
-            width: 250px;
-            height: 100vh;
-            position: fixed;
-            top: 0;
-            left: 0;
-            background: white;
-            padding: 25px 18px;
-            box-shadow: 3px 0 15px rgba(0,0,0,.05);
-            overflow-y: auto;
-        }
-
-        .brand {
-            font-size: 25px;
-            font-weight: bold;
-            color: #3979cf;
-        }
-
-        .brand span {
-            color: #ef8eb8;
-        }
-
-        .role {
-            color: #8995a8;
-            font-size: 12px;
-            margin-top: 7px;
-            margin-bottom: 28px;
-        }
-
-        .menu-title {
-            color: #a0aabb;
-            font-size: 11px;
-            font-weight: bold;
-            margin: 20px 0 10px;
-        }
-
-        .menu a {
-            display: block;
-            padding: 11px 13px;
-            margin-bottom: 6px;
-            color: #65738a;
-            text-decoration: none;
-            border-radius: 9px;
-            font-size: 13px;
-        }
-
-        .menu a:hover,
-        .menu a.active {
-            background: #eaf3ff;
-            color: #3979cf;
-            font-weight: bold;
-        }
-
-        .menu a.logout {
-            color: #df6d9f;
-        }
-
-        .main {
-            margin-left: 250px;
-            padding: 30px;
-        }
-
-        .topbar {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 15px;
-            margin-bottom: 27px;
-        }
-
-        .topbar h1 {
-            font-size: 25px;
-            color: #263f63;
-        }
-
-        .admin-label {
-            background: white;
-            padding: 11px 17px;
-            border-radius: 10px;
-            color: #3979cf;
-            font-size: 13px;
-            font-weight: bold;
-        }
-
-        .intro {
-            background: linear-gradient(120deg, #3979cf, #6da2e9);
-            color: white;
-            padding: 25px;
-            border-radius: 16px;
-            margin-bottom: 25px;
-        }
-
-        .intro h2 {
-            font-size: 21px;
-            margin-bottom: 9px;
-        }
-
-        .intro p {
-            font-size: 14px;
-            line-height: 1.7;
-        }
-
-        .stats {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 17px;
-            margin-bottom: 25px;
-        }
-
-        .stat-card {
-            background: white;
-            padding: 22px;
-            border-radius: 13px;
-            box-shadow: 0 4px 15px rgba(0,0,0,.03);
-        }
-
-        .stat-card p {
-            color: #8995a8;
-            font-size: 13px;
-            margin-bottom: 10px;
-        }
-
-        .stat-card h2 {
-            color: #3979cf;
-            font-size: 23px;
-        }
-
-        .stat-card:nth-child(2) h2 {
-            color: #df6d9f;
-        }
-
-        .stat-card:nth-child(3) h2 {
-            color: #d69a36;
-        }
-
-        .content {
-            background: white;
-            padding: 23px;
-            border-radius: 15px;
-            box-shadow: 0 4px 15px rgba(0,0,0,.03);
-            margin-bottom: 22px;
-        }
-
-        .content h2 {
-            color: #263f63;
-            font-size: 19px;
-            margin-bottom: 15px;
-        }
-
-        .notice {
-            background: #fff0f6;
-            border-left: 4px solid #ef8eb8;
-            padding: 17px;
-            border-radius: 9px;
-            color: #a64e79;
-            font-size: 13px;
-            line-height: 1.7;
-        }
-
-        .notice strong {
-            display: block;
-            margin-bottom: 5px;
-        }
-
-        .table-wrapper {
-            overflow-x: auto;
-        }
-
-        table {
-            width: 100%;
-            min-width: 650px;
-            border-collapse: collapse;
-        }
-
-        th, td {
-            padding: 14px 12px;
-            text-align: left;
-            border-bottom: 1px solid #edf0f5;
-            font-size: 13px;
-        }
-
-        th {
-            background: #eaf3ff;
-            color: #245da9;
-        }
-
-        td {
-            color: #8995a8;
-        }
-
-        .empty {
-            text-align: center;
-            padding: 30px;
-        }
-
-        .back {
-            display: inline-block;
-            margin-top: 5px;
-            color: #3979cf;
-            text-decoration: none;
-            font-size: 14px;
-            font-weight: bold;
-        }
-
-        .footer {
-            text-align: center;
-            color: #9aa5b5;
-            font-size: 12px;
-            margin-top: 30px;
-        }
-
-        @media (max-width: 1000px) {
-            .stats {
-                grid-template-columns: 1fr;
-            }
-        }
-
-        @media (max-width: 800px) {
-            .sidebar {
-                width: 100%;
-                height: auto;
-                position: relative;
-            }
-
-            .main {
-                margin-left: 0;
-                padding: 20px 15px;
-            }
-
-            .topbar {
-                align-items: flex-start;
-                flex-direction: column;
-            }
-        }
-    </style>
+    <title>Kelola Pembayaran - SaVi Ride</title>
 </head>
-
 <body>
 
-<aside class="sidebar">
+<h1>Kelola Pembayaran</h1>
 
-    <div class="brand">SaVi<span>Ride</span></div>
-    <div class="role">ADMINISTRATOR PANEL</div>
+<p>
+    <a href="dashboard.php">Kembali ke Dashboard Admin</a>
+</p>
 
-    <div class="menu-title">DASHBOARD</div>
+<?php if (isset($_GET["status"])): ?>
+    <?php if ($_GET["status"] === "berhasil"): ?>
+        <p>Pembayaran berhasil diproses.</p>
+    <?php endif; ?>
+<?php endif; ?>
 
-    <nav class="menu">
-        <a href="index.php">Dashboard</a>
-    </nav>
+<table border="1" cellpadding="10" cellspacing="0">
+    <thead>
+        <tr>
+            <th>No</th>
+            <th>Kode Booking</th>
+            <th>Nama Penyewa</th>
+            <th>Metode Pembayaran</th>
+            <th>Kode Referensi</th>
+            <th>Total Tagihan</th>
+            <th>Jumlah Dibayar</th>
+            <th>Batas Pembayaran</th>
+            <th>Tanggal Pengajuan</th>
+            <th>Status Pembayaran</th>
+            <th>Status Booking</th>
+            <th>Aksi</th>
+        </tr>
+    </thead>
 
-    <div class="menu-title">MANAJEMEN DATA</div>
+    <tbody>
+        <?php if (mysqli_num_rows($result) > 0): ?>
+            <?php $no = 1; ?>
 
-    <nav class="menu">
-        <a href="sepeda.php">Data Sepeda</a>
-        <a href="kategori.php">Kategori Sepeda</a>
-        <a href="penyewaan.php">Data Penyewaan</a>
-        <a href="pelanggan.php">Data Pelanggan</a>
-        <a href="pegawai.php">Data Pegawai</a>
-        <a href="pembayaran.php" class="active">Data Pembayaran</a>
-    </nav>
+            <?php while ($payment = mysqli_fetch_assoc($result)): ?>
 
-    <div class="menu-title">LAINNYA</div>
+                <?php
+                $total_tagihan =
+                    (float) $payment["total_harga"] +
+                    (float) $payment["total_deposit"];
+                ?>
 
-    <nav class="menu">
-        <a href="laporan.php">Laporan</a>
-        <a href="pengaturan.php">Pengaturan Website</a>
-        <a href="../logout.php" class="logout">Keluar</a>
-    </nav>
+                <tr>
+                    <td><?= $no++; ?></td>
 
-</aside>
+                    <td><?= htmlspecialchars($payment["kode_booking"]); ?></td>
 
-<main class="main">
+                    <td><?= htmlspecialchars($payment["nama_penyewa"]); ?></td>
 
-    <header class="topbar">
-        <h1>Data Pembayaran</h1>
-        <div class="admin-label">Administrator SaVi Ride</div>
-    </header>
+                    <td><?= htmlspecialchars($payment["metode_pembayaran"]); ?></td>
 
-    <section class="intro">
-        <h2>Manajemen Pembayaran</h2>
-        <p>
-            Halaman ini disiapkan untuk memantau transaksi pembayaran
-            penyewaan sepeda, bukti pembayaran, dan status verifikasi
-            transaksi pelanggan.
-        </p>
-    </section>
+                    <td><?= htmlspecialchars($payment["kode_referensi"] ?? "-"); ?></td>
 
-    <section class="stats">
+                    <td>Rp <?= number_format($total_tagihan, 0, ",", "."); ?></td>
 
-        <div class="stat-card">
-            <p>Total Transaksi</p>
-            <h2>Menunggu Integrasi</h2>
-        </div>
+                    <td>Rp <?= number_format($payment["jumlah_bayar"], 0, ",", "."); ?></td>
 
-        <div class="stat-card">
-            <p>Pembayaran Menunggu Verifikasi</p>
-            <h2>Menunggu Integrasi</h2>
-        </div>
+                    <td>
+                        <?= htmlspecialchars($payment["batas_pembayaran"] ?? "-"); ?>
+                    </td>
 
-        <div class="stat-card">
-            <p>Total Pembayaran Diterima</p>
-            <h2>Menunggu Integrasi</h2>
-        </div>
+                    <td>
+                        <?= htmlspecialchars($payment["created_at"] ?? "-"); ?>
+                    </td>
 
-    </section>
+                    <td><?= htmlspecialchars($payment["status_pembayaran"]); ?></td>
 
-    <section class="content">
+                    <td><?= htmlspecialchars($payment["status_booking"]); ?></td>
 
-        <h2>Informasi Integrasi Pembayaran</h2>
+                    <td>
+                        <?php if (
+                            $payment["status_pembayaran"] === "menunggu" &&
+                            $payment["status_booking"] === "menunggu_pembayaran"
+                        ): ?>
 
-        <div class="notice">
-            <strong>Halaman pembayaran sedang menunggu integrasi backend.</strong>
+                                <form
+                                     action="../actions/proses_pembayaran.php"
+                                     method="POST"
+                                >
+                                <input
+                                    type="hidden"
+                                    name="id_payment"
+                                    value="<?= (int) $payment["id_payment"]; ?>"
+                                >
 
-            Tampilan halaman sudah disiapkan. Data transaksi, nominal
-            pembayaran, metode pembayaran, bukti transfer, dan status
-            verifikasi akan ditampilkan setelah struktur tabel
-            <b>payments</b> dikonfirmasi.
-        </div>
+                                <button
+                                    type="submit"
+                                    name="aksi"
+                                    value="setujui"
+                                    onclick="return confirm('Setujui pembayaran ini?');"
+                                >
+                                    Setujui
+                                </button>
 
-    </section>
+                                <button
+                                    type="submit"
+                                    name="aksi"
+                                    value="tolak"
+                                    onclick="return confirm('Tolak pembayaran ini?');"
+                                >
+                                    Tolak
+                                </button>
+                            </form>
 
-    <section class="content">
+                        <?php else: ?>
+                            Tidak ada aksi
+                        <?php endif; ?>
+                    </td>
+                </tr>
 
-        <h2>Daftar Transaksi Pembayaran</h2>
+            <?php endwhile; ?>
 
-        <div class="table-wrapper">
-
-            <table>
-                <thead>
-                    <tr>
-                        <th>No.</th>
-                        <th>Kode Pembayaran</th>
-                        <th>Kode Booking</th>
-                        <th>Nama Pelanggan</th>
-                        <th>Metode Pembayaran</th>
-                        <th>Jumlah Pembayaran</th>
-                        <th>Status</th>
-                    </tr>
-                </thead>
-
-                <tbody>
-                    <tr>
-                        <td colspan="7" class="empty">
-                            Data pembayaran akan ditampilkan setelah
-                            integrasi dengan database selesai.
-                        </td>
-                    </tr>
-                </tbody>
-
-            </table>
-
-        </div>
-
-    </section>
-
-    <a href="index.php" class="back">← Kembali ke Dashboard</a>
-
-    <footer class="footer">
-        © 2026 SaVi Ride - Padang Rental Bike. All Rights Reserved.
-    </footer>
-
-</main>
+        <?php else: ?>
+            <tr>
+                <td colspan="12">Belum ada data pembayaran.</td>
+            </tr>
+        <?php endif; ?>
+    </tbody>
+</table>
 
 </body>
 </html>
+
+<?php
+mysqli_free_result($result);
+?>

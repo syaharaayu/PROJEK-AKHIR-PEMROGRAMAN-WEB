@@ -1,14 +1,26 @@
 
 <?php
-session_start();
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
-if (!empty($_SESSION['id_user'])) {
-    if ($_SESSION['role'] === 'penyewa') {
+// Jika sudah login, arahkan sesuai role
+if (!empty($_SESSION["id_user"])) {
+    $role = $_SESSION["role"] ?? "";
+
+    if ($role === "admin") {
+        header("Location: admin/dashboard.php");
+        exit;
+    } elseif ($role === "karyawan") {
+        header("Location: karyawan/dashboard.php");
+        exit;
+    } elseif ($role === "penyewa") {
         header("Location: penyewa/dashboard.php");
         exit;
     }
 }
 ?>
+
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -119,10 +131,27 @@ if (!empty($_SESSION['id_user'])) {
             background: #245da9;
         }
 
+        .register-link {
+            text-align: center;
+            margin-top: 20px;
+            color: #68758a;
+            font-size: 13px;
+        }
+
+        .register-link a {
+            color: #df6d9f;
+            font-weight: 600;
+            text-decoration: none;
+        }
+
+        .register-link a:hover {
+            color: #245da9;
+        }
+
         .back {
             display: block;
             text-align: center;
-            margin-top: 22px;
+            margin-top: 18px;
             color: #df6d9f;
             text-decoration: none;
             font-size: 13px;
@@ -178,6 +207,11 @@ if (!empty($_SESSION['id_user'])) {
                 Masuk Sekarang
             </button>
         </form>
+
+        <div class="register-link">
+            Belum punya akun?
+            <a href="register.php">Daftar sekarang</a>
+        </div>
 
         <a href="index.html" class="back">
             Kembali ke Beranda

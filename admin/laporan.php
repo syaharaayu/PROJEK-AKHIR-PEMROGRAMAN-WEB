@@ -1,72 +1,198 @@
 
 <?php
-session_start();
-require_once __DIR__ . '/../config/database.php';
+require_once "../includes/auth.php";
+require_once "../config/database.php";
 
-// Mengambil ringkasan laporan penyewaan
-$queryRingkasan = "
+wajibRole("admin");
+
+date_default_timezone_set("Asia/Jakarta");
+
+
+// 1. FILTER DAN VALIDASI TANGGAL
+$tanggal_awal = $_GET["tanggal_awal"] ?? "";
+$tanggal_akhir = $_GET["tanggal_akhir"] ?? "";
+
+function tanggalValid($tanggal) {
+    if ($tanggal === "") {
+        return true;
+    }
+
+    $bagian = explode("-", $tanggal);
+
+    return count($bagian) === 3
+        && checkdate((int)$bagian[1], (int)$bagian[2], (int)$bagian[0]);
+}
+
+if (
+    !tanggalValid($tanggal_awal) ||
+    !tanggalValid($tanggal_akhir) ||
+    ($tanggal_awal !== "" && $tanggal_akhir !== "" && $tanggal_awal > $tanggal_akhir)
+) {
+    die("Filter tanggal tidak valid.");
+}
+
+
+// 2. FUNGSI TOTAL KEUANGAN
+function ambilTotal($conn, $query, $kolomTanggal, $tanggal_awal, $tanggal_akhir) {
+    if ($tanggal_awal !== "") {
+        $query .= " AND DATE($kolomTanggal) >= ?";
+    }
+
+    if ($tanggal_akhir !== "") {
+        $query .= " AND DATE($kolomTanggal) <= ?";
+    }
+
+    $stmt = mysqli_prepare($conn, $query);
+
+    if (!$stmt) {
+        throw new Exception("Gagal menyiapkan laporan keuangan: " . mysqli_error($conn));
+    }
+
+    if ($tanggal_awal !== "" && $tanggal_akhir !== "") {
+        mysqli_stmt_bind_param($stmt, "ss", $tanggal_awal, $tanggal_akhir);
+    } elseif ($tanggal_awal !== "") {
+        mysqli_stmt_bind_param($stmt, "s", $tanggal_awal);
+    } elseif ($tanggal_akhir !== "") {
+        mysqli_stmt_bind_param($stmt, "s", $tanggal_akhir);
+    }
+
+    mysqli_stmt_execute($stmt);
+
+    $data = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+
+    mysqli_stmt_close($stmt);
+
+    return (float)($data["total"] ?? 0);
+}
+
+
+// 3. RINGKASAN KEUANGAN
+// Pendapatan sewa saja, tidak termasuk deposit.
+// Menggunakan total_harga dari bookings.
+$total_sewa = ambilTotal(
+    $conn,
+    "SELECT COALESCE(SUM(b.total_harga), 0) AS total
+     FROM bookings b
+     INNER JOIN (
+         SELECT id_booking, MAX(tanggal_bayar) AS tanggal_bayar
+         FROM payments
+         WHERE status = 'berhasil'
+         GROUP BY id_booking
+     ) p ON b.id_booking = p.id_booking
+     WHERE 1=1",
+    "p.tanggal_bayar",
+    $tanggal_awal,
+    $tanggal_akhir
+);
+
+// Denda yang dibayar langsung atau melalui deposit
+$total_denda = ambilTotal(
+    $conn,
+    "SELECT COALESCE(SUM(f.jumlah_denda), 0) AS total
+     FROM fines f
+     LEFT JOIN returns r ON f.id_return = r.id_return
+     WHERE f.status_pembayaran IN ('sudah_dibayar', 'dipotong_deposit')",
+    "COALESCE(f.tanggal_pembayaran, r.waktu_pengembalian)",
+    $tanggal_awal,
+    $tanggal_akhir
+);
+
+// Deposit yang dikembalikan
+$total_deposit_kembali = ambilTotal(
+    $conn,
+    "SELECT COALESCE(SUM(jumlah_dikembalikan), 0) AS total
+     FROM deposits
+     WHERE status IN ('dikembalikan', 'dipotong')",
+    "tanggal_pengembalian",
+    $tanggal_awal,
+    $tanggal_akhir
+);
+
+// Deposit yang dipotong
+$total_deposit_dipotong = ambilTotal(
+    $conn,
+    "SELECT COALESCE(SUM(jumlah_deposit - jumlah_dikembalikan), 0) AS total
+     FROM deposits
+     WHERE status = 'dipotong'",
+    "tanggal_pengembalian",
+    $tanggal_awal,
+    $tanggal_akhir
+);
+
+// Deposit yang masih ditahan
+$total_deposit_ditahan = ambilTotal(
+    $conn,
+    "SELECT COALESCE(SUM(jumlah_deposit), 0) AS total
+     FROM deposits
+     WHERE status = 'ditahan'",
+    "tanggal_pembayaran",
+    $tanggal_awal,
+    $tanggal_akhir
+);
+
+// Total pemasukan sewa dan denda
+$total_pemasukan = $total_sewa + $total_denda;
+
+
+// 4. RINCIAN TRANSAKSI
+$query = "
     SELECT
-        COUNT(*) AS total_pesanan,
-        COALESCE(SUM(total_harga), 0) AS total_pendapatan,
-        COALESCE(SUM(total_deposit), 0) AS total_deposit
-    FROM bookings
+        b.id_booking,
+        b.kode_booking,
+        u.nama,
+        b.tanggal_pesan,
+        b.total_harga,
+        b.total_deposit,
+        b.status AS status_booking,
+        p.metode_pembayaran,
+        p.jumlah_bayar,
+        p.status AS status_pembayaran
+
+    FROM bookings b
+
+    JOIN users u ON b.id_user = u.id_user
+
+    LEFT JOIN (
+        SELECT p1.*
+        FROM payments p1
+        INNER JOIN (
+            SELECT id_booking, MAX(id_payment) AS id_payment
+            FROM payments
+            GROUP BY id_booking
+        ) terbaru ON p1.id_payment = terbaru.id_payment
+    ) p ON b.id_booking = p.id_booking
+
+    WHERE 1=1
 ";
 
-$resultRingkasan = mysqli_query($conn, $queryRingkasan);
-
-if (!$resultRingkasan) {
-    die("Gagal mengambil laporan: " . mysqli_error($conn));
+if ($tanggal_awal !== "") {
+    $query .= " AND DATE(b.tanggal_pesan) >= ?";
 }
 
-$ringkasan = mysqli_fetch_assoc($resultRingkasan);
-
-// Mengambil jumlah pesanan berdasarkan status
-$queryStatus = "
-    SELECT status, COUNT(*) AS jumlah
-    FROM bookings
-    GROUP BY status
-";
-
-$resultStatus = mysqli_query($conn, $queryStatus);
-
-if (!$resultStatus) {
-    die("Gagal mengambil status pesanan: " . mysqli_error($conn));
+if ($tanggal_akhir !== "") {
+    $query .= " AND DATE(b.tanggal_pesan) <= ?";
 }
 
-$totalStatus = [];
+$query .= " ORDER BY b.tanggal_pesan DESC";
 
-while ($row = mysqli_fetch_assoc($resultStatus)) {
-    $totalStatus[] = $row;
+$stmt = mysqli_prepare($conn, $query);
+
+if (!$stmt) {
+    die("Gagal menyiapkan rincian transaksi: " . mysqli_error($conn));
 }
 
-// Mengambil daftar transaksi
-$queryTransaksi = "
-    SELECT
-        kode_booking,
-        nama_penyewa,
-        tanggal_pesan,
-        total_harga,
-        total_deposit,
-        status
-    FROM bookings
-    ORDER BY tanggal_pesan DESC
-";
-
-$resultTransaksi = mysqli_query($conn, $queryTransaksi);
-
-if (!$resultTransaksi) {
-    die("Gagal mengambil transaksi: " . mysqli_error($conn));
+if ($tanggal_awal !== "" && $tanggal_akhir !== "") {
+    mysqli_stmt_bind_param($stmt, "ss", $tanggal_awal, $tanggal_akhir);
+} elseif ($tanggal_awal !== "") {
+    mysqli_stmt_bind_param($stmt, "s", $tanggal_awal);
+} elseif ($tanggal_akhir !== "") {
+    mysqli_stmt_bind_param($stmt, "s", $tanggal_akhir);
 }
 
-$transaksi = [];
+mysqli_stmt_execute($stmt);
 
-while ($row = mysqli_fetch_assoc($resultTransaksi)) {
-    $transaksi[] = $row;
-}
+$result = mysqli_stmt_get_result($stmt);
 
-function rupiah($angka) {
-    return 'Rp' . number_format((float)$angka, 0, ',', '.');
-}
 ?>
 
 <!DOCTYPE html>
@@ -74,484 +200,189 @@ function rupiah($angka) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Laporan - SaVi Ride</title>
-
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-            font-family: Arial, sans-serif;
-        }
-
-        body {
-            background: #f4f7fc;
-            color: #26344a;
-        }
-
-        .sidebar {
-            width: 245px;
-            height: 100vh;
-            position: fixed;
-            left: 0;
-            top: 0;
-            background: white;
-            padding: 27px 18px;
-            box-shadow: 3px 0 15px rgba(0,0,0,.05);
-            overflow-y: auto;
-        }
-
-        .brand {
-            font-size: 25px;
-            font-weight: bold;
-            color: #3979cf;
-        }
-
-        .brand span {
-            color: #ef8eb8;
-        }
-
-        .role {
-            color: #8995a8;
-            font-size: 12px;
-            margin-top: 7px;
-            margin-bottom: 35px;
-        }
-
-        .menu-title {
-            color: #a0aabb;
-            font-size: 11px;
-            font-weight: bold;
-            margin: 20px 0 12px;
-        }
-
-        .menu a {
-            display: block;
-            padding: 12px 13px;
-            margin-bottom: 7px;
-            text-decoration: none;
-            color: #65738a;
-            border-radius: 9px;
-            font-size: 14px;
-        }
-
-        .menu a:hover,
-        .menu a.active {
-            background: #eaf3ff;
-            color: #3979cf;
-            font-weight: bold;
-        }
-
-        .main {
-            margin-left: 245px;
-            padding: 30px;
-        }
-
-        .topbar {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 15px;
-            margin-bottom: 28px;
-        }
-
-        .topbar h1 {
-            font-size: 24px;
-            color: #263f63;
-        }
-
-        .admin-label {
-            background: white;
-            color: #3979cf;
-            padding: 11px 17px;
-            border-radius: 10px;
-            font-size: 13px;
-            font-weight: bold;
-        }
-
-        .intro {
-            background: linear-gradient(120deg, #3979cf, #6da2e9);
-            padding: 25px;
-            border-radius: 16px;
-            color: white;
-            margin-bottom: 25px;
-        }
-
-        .intro h2 {
-            margin-bottom: 9px;
-            font-size: 21px;
-        }
-
-        .intro p {
-            font-size: 14px;
-            line-height: 1.7;
-        }
-
-        .summary {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 17px;
-            margin-bottom: 25px;
-        }
-
-        .summary-card {
-            background: white;
-            padding: 22px;
-            border-radius: 13px;
-            box-shadow: 0 4px 15px rgba(0,0,0,.03);
-        }
-
-        .summary-card p {
-            color: #8995a8;
-            font-size: 13px;
-            margin-bottom: 10px;
-        }
-
-        .summary-card h2 {
-            color: #3979cf;
-            font-size: 23px;
-        }
-
-        .summary-card:nth-child(2) h2 {
-            color: #df6d9f;
-        }
-
-        .summary-card:nth-child(3) h2 {
-            color: #d69a36;
-        }
-
-        .content {
-            background: white;
-            padding: 23px;
-            border-radius: 15px;
-            box-shadow: 0 4px 15px rgba(0,0,0,.03);
-            margin-bottom: 23px;
-        }
-
-        .content-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 15px;
-            flex-wrap: wrap;
-            margin-bottom: 20px;
-        }
-
-        .content-header h2 {
-            color: #263f63;
-            font-size: 19px;
-        }
-
-        .btn-print {
-            border: none;
-            background: #3979cf;
-            color: white;
-            padding: 11px 17px;
-            border-radius: 8px;
-            cursor: pointer;
-            font-size: 13px;
-        }
-
-        .btn-print:hover {
-            background: #245da9;
-        }
-
-        .table-wrapper {
-            overflow-x: auto;
-        }
-
-        table {
-            width: 100%;
-            min-width: 750px;
-            border-collapse: collapse;
-        }
-
-        th, td {
-            padding: 14px 13px;
-            text-align: left;
-            border-bottom: 1px solid #edf0f5;
-            font-size: 13px;
-        }
-
-        th {
-            background: #eaf3ff;
-            color: #245da9;
-        }
-
-        td {
-            color: #65738a;
-        }
-
-        .status {
-            display: inline-block;
-            padding: 6px 10px;
-            border-radius: 20px;
-            background: #fff0f6;
-            color: #df6d9f;
-            font-size: 11px;
-        }
-
-        .empty {
-            text-align: center;
-            padding: 30px;
-            color: #8995a8;
-        }
-
-        .back {
-            display: inline-block;
-            margin-top: 5px;
-            color: #3979cf;
-            text-decoration: none;
-            font-size: 14px;
-            font-weight: bold;
-        }
-
-        .footer {
-            text-align: center;
-            color: #9aa5b5;
-            font-size: 12px;
-            margin-top: 30px;
-        }
-
-        @media print {
-            .sidebar,
-            .topbar,
-            .btn-print,
-            .back {
-                display: none !important;
-            }
-
-            .main {
-                margin: 0;
-                padding: 10px;
-            }
-
-            body {
-                background: white;
-            }
-
-            .content,
-            .summary-card {
-                box-shadow: none;
-                border: 1px solid #ddd;
-            }
-        }
-
-        @media (max-width: 900px) {
-            .summary {
-                grid-template-columns: 1fr;
-            }
-        }
-
-        @media (max-width: 800px) {
-            .sidebar {
-                width: 100%;
-                height: auto;
-                position: relative;
-            }
-
-            .main {
-                margin-left: 0;
-                padding: 20px 15px;
-            }
-
-            .topbar {
-                align-items: flex-start;
-                flex-direction: column;
-            }
-        }
-    </style>
+    <title>Laporan Keuangan - SaVi Ride</title>
 </head>
-
 <body>
 
-<aside class="sidebar">
-    <div class="brand">SaVi<span>Ride</span></div>
-    <div class="role">ADMIN PANEL</div>
+<h2>Laporan Keuangan SaVi Ride</h2>
 
-    <div class="menu-title">DASHBOARD</div>
-    <nav class="menu">
-        <a href="index.php">Dashboard</a>
-    </nav>
+<p>
+    <a href="dashboard.php">Kembali ke Dashboard</a>
+</p>
 
-    <div class="menu-title">MANAJEMEN DATA</div>
-    <nav class="menu">
-        <a href="sepeda.php">Kelola Sepeda</a>
-        <a href="kategori.php">Kategori Sepeda</a>
-        <a href="penyewaan.php">Data Penyewaan</a>
-        <a href="pelanggan.php">Data Pelanggan</a>
-        <a href="pegawai.php">Data Pegawai</a>
-        <a href="pembayaran.php">Data Pembayaran</a>
-        <a href="laporan.php" class="active">Laporan</a>
-    </nav>
+<hr>
 
-    <div class="menu-title">AKUN</div>
-    <nav class="menu">
-        <a href="../logout.php">Keluar</a>
-    </nav>
-</aside>
+<h3>Ringkasan Keuangan</h3>
 
-<main class="main">
+<table border="1" cellpadding="10" cellspacing="0">
 
-    <header class="topbar">
-        <h1>Laporan SaVi Ride</h1>
-        <div class="admin-label">Administrator SaVi Ride</div>
-    </header>
+    <tr>
+        <th>Total Pendapatan Sewa</th>
+        <td>Rp <?= number_format($total_sewa, 0, ",", "."); ?></td>
+    </tr>
 
-    <section class="intro">
-        <h2>Ringkasan Laporan Penyewaan</h2>
-        <p>
-            Pantau aktivitas penyewaan sepeda dan ringkasan nilai transaksi
-            yang tercatat dalam sistem SaVi Ride.
-        </p>
-    </section>
+    <tr>
+        <th>Total Denda Dibayar</th>
+        <td>Rp <?= number_format($total_denda, 0, ",", "."); ?></td>
+    </tr>
 
-    <section class="summary">
+    <tr>
+        <th>Total Pemasukan Sewa dan Denda</th>
+        <td>
+            <strong>Rp <?= number_format($total_pemasukan, 0, ",", "."); ?></strong>
+        </td>
+    </tr>
 
-        <div class="summary-card">
-            <p>Total Pesanan</p>
-            <h2><?= (int)$ringkasan['total_pesanan'] ?></h2>
-        </div>
+    <tr>
+        <th>Total Deposit Dikembalikan</th>
+        <td>Rp <?= number_format($total_deposit_kembali, 0, ",", "."); ?></td>
+    </tr>
 
-        <div class="summary-card">
-            <p>Total Nilai Sewa</p>
-            <h2><?= rupiah($ringkasan['total_pendapatan']) ?></h2>
-        </div>
+    <tr>
+        <th>Total Deposit Dipotong</th>
+        <td>Rp <?= number_format($total_deposit_dipotong, 0, ",", "."); ?></td>
+    </tr>
 
-        <div class="summary-card">
-            <p>Total Deposit Tercatat</p>
-            <h2><?= rupiah($ringkasan['total_deposit']) ?></h2>
-        </div>
+    <tr>
+        <th>Total Deposit Masih Ditahan</th>
+        <td>Rp <?= number_format($total_deposit_ditahan, 0, ",", "."); ?></td>
+    </tr>
 
-    </section>
+</table>
 
-    <section class="content">
+<p>
+    <small>
+        Catatan: Deposit bukan pendapatan sewa. Deposit yang dikembalikan,
+        dipotong, atau masih ditahan ditampilkan secara terpisah.
+    </small>
+</p>
 
-        <div class="content-header">
-            <h2>Jumlah Pesanan Berdasarkan Status</h2>
-        </div>
+<hr>
 
-        <div class="table-wrapper">
-            <table>
-                <thead>
-                    <tr>
-                        <th>No.</th>
-                        <th>Status Pesanan</th>
-                        <th>Jumlah</th>
-                    </tr>
-                </thead>
+<h3>Filter Periode Transaksi</h3>
 
-                <tbody>
-                    <?php if (count($totalStatus) > 0): ?>
+<form method="GET">
 
-                        <?php foreach ($totalStatus as $i => $item): ?>
-                            <tr>
-                                <td><?= $i + 1 ?></td>
-                                <td><?= htmlspecialchars($item['status']) ?></td>
-                                <td><?= (int)$item['jumlah'] ?> pesanan</td>
-                            </tr>
-                        <?php endforeach; ?>
+    <label>Tanggal Awal</label><br>
+    <input
+        type="date"
+        name="tanggal_awal"
+        value="<?= htmlspecialchars($tanggal_awal); ?>"
+    >
 
-                    <?php else: ?>
+    <br><br>
 
-                        <tr>
-                            <td colspan="3" class="empty">
-                                Belum ada data pesanan.
-                            </td>
-                        </tr>
+    <label>Tanggal Akhir</label><br>
+    <input
+        type="date"
+        name="tanggal_akhir"
+        value="<?= htmlspecialchars($tanggal_akhir); ?>"
+    >
 
-                    <?php endif; ?>
-                </tbody>
-            </table>
-        </div>
+    <br><br>
 
-    </section>
+    <button type="submit">Tampilkan</button>
 
-    <section class="content">
+    <a href="laporan.php">Reset</a>
 
-        <div class="content-header">
-            <h2>Rincian Transaksi Penyewaan</h2>
+    <a
+        href="cetak_laporan.php?<?= htmlspecialchars(http_build_query([
+            "tanggal_awal" => $tanggal_awal,
+            "tanggal_akhir" => $tanggal_akhir
+        ])); ?>"
+        target="_blank"
+    >
+        Cetak Laporan
+    </a>
 
-            <button class="btn-print" onclick="window.print()">
-                Cetak Laporan
-            </button>
-        </div>
+</form>
 
-        <div class="table-wrapper">
-            <table>
-                <thead>
-                    <tr>
-                        <th>No.</th>
-                        <th>Kode Booking</th>
-                        <th>Nama Pelanggan</th>
-                        <th>Tanggal Pesan</th>
-                        <th>Total Sewa</th>
-                        <th>Deposit</th>
-                        <th>Status</th>
-                    </tr>
-                </thead>
+<hr>
 
-                <tbody>
+<h3>Rincian Transaksi Penyewaan</h3>
 
-                    <?php if (count($transaksi) > 0): ?>
+<table border="1" cellpadding="10" cellspacing="0">
 
-                        <?php foreach ($transaksi as $i => $item): ?>
+    <thead>
+        <tr>
+            <th>No</th>
+            <th>Kode Booking</th>
+            <th>Nama Penyewa</th>
+            <th>Tanggal Pesan</th>
+            <th>Total Sewa</th>
+            <th>Deposit</th>
+            <th>Metode Pembayaran</th>
+            <th>Jumlah Dibayar</th>
+            <th>Status Pembayaran</th>
+            <th>Status Booking</th>
+        </tr>
+    </thead>
 
-                            <tr>
-                                <td><?= $i + 1 ?></td>
+    <tbody>
 
-                                <td>
-                                    <?= htmlspecialchars($item['kode_booking']) ?>
-                                </td>
+        <?php if (mysqli_num_rows($result) > 0): ?>
 
-                                <td>
-                                    <?= htmlspecialchars($item['nama_penyewa']) ?>
-                                </td>
+            <?php $no = 1; ?>
 
-                                <td>
-                                    <?= htmlspecialchars($item['tanggal_pesan']) ?>
-                                </td>
+            <?php while ($row = mysqli_fetch_assoc($result)): ?>
 
-                                <td>
-                                    <?= rupiah($item['total_harga']) ?>
-                                </td>
+                <tr>
+                    <td><?= $no++; ?></td>
 
-                                <td>
-                                    <?= rupiah($item['total_deposit']) ?>
-                                </td>
+                    <td>
+                        <?= htmlspecialchars($row["kode_booking"]); ?>
+                    </td>
 
-                                <td>
-                                    <span class="status">
-                                        <?= htmlspecialchars($item['status']) ?>
-                                    </span>
-                                </td>
-                            </tr>
+                    <td>
+                        <?= htmlspecialchars($row["nama"]); ?>
+                    </td>
 
-                        <?php endforeach; ?>
+                    <td>
+                        <?= htmlspecialchars($row["tanggal_pesan"]); ?>
+                    </td>
 
-                    <?php else: ?>
+                    <td>
+                        Rp <?= number_format((float)$row["total_harga"], 0, ",", "."); ?>
+                    </td>
 
-                        <tr>
-                            <td colspan="7" class="empty">
-                                Belum ada transaksi penyewaan.
-                            </td>
-                        </tr>
+                    <td>
+                        Rp <?= number_format((float)$row["total_deposit"], 0, ",", "."); ?>
+                    </td>
 
-                    <?php endif; ?>
+                    <td>
+                        <?= htmlspecialchars($row["metode_pembayaran"] ?? "-"); ?>
+                    </td>
 
-                </tbody>
-            </table>
-        </div>
+                    <td>
+                        Rp <?= number_format((float)($row["jumlah_bayar"] ?? 0), 0, ",", "."); ?>
+                    </td>
 
-    </section>
+                    <td>
+                        <?= htmlspecialchars($row["status_pembayaran"] ?? "Belum bayar"); ?>
+                    </td>
 
-    <a href="index.php" class="back">← Kembali ke Dashboard</a>
+                    <td>
+                        <?= htmlspecialchars($row["status_booking"]); ?>
+                    </td>
+                </tr>
 
-    <footer class="footer">
-        © 2026 SaVi Ride - Padang Rental Bike. All Rights Reserved.
-    </footer>
+            <?php endwhile; ?>
 
-</main>
+        <?php else: ?>
+
+            <tr>
+                <td colspan="10">Belum ada data transaksi.</td>
+            </tr>
+
+        <?php endif; ?>
+
+    </tbody>
+
+</table>
 
 </body>
 </html>
+
+<?php
+mysqli_stmt_close($stmt);
+?>

@@ -1,52 +1,70 @@
 
 <?php
-session_start();
-require_once __DIR__ . '/../config/database.php';
+require_once "../includes/auth.php";
+require_once "../config/database.php";
 
-// Mengambil struktur kolom tabel employees
-$columns = [];
-$excludedColumns = [
-    'password',
-    'password_hash',
-    'token',
-    'reset_token'
-];
+wajibRole("admin");
 
-$columnResult = mysqli_query($conn, "SHOW COLUMNS FROM employees");
+// Ambil akun penyewa aktif yang belum menjadi pegawai
+$queryAkun = "
+    SELECT u.id_user, u.nama, u.email, u.no_hp
+    FROM users u
+    LEFT JOIN employees e ON e.id_user = u.id_user
+    WHERE u.role = 'penyewa'
+      AND u.status = 'aktif'
+      AND e.id_employee IS NULL
+    ORDER BY u.nama ASC
+";
 
-if (!$columnResult) {
-    die("Gagal membaca struktur tabel pegawai: " . mysqli_error($conn));
+$resultAkun = mysqli_query($conn, $queryAkun);
+
+if (!$resultAkun) {
+    die("Gagal mengambil akun penyewa: " . mysqli_error($conn));
 }
 
-while ($column = mysqli_fetch_assoc($columnResult)) {
-    $field = $column['Field'];
+// Ambil daftar pegawai
+$queryPegawai = "
+    SELECT
+        e.id_employee,
+        e.id_user,
+        e.jabatan,
+        e.alamat,
+        e.tanggal_mulai_kerja,
+        e.status_kerja,
+        e.created_at,
+        u.nama,
+        u.email,
+        u.no_hp,
+        u.status AS status_akun
+    FROM employees e
+    JOIN users u ON e.id_user = u.id_user
+    ORDER BY e.id_employee DESC
+";
 
-    if (!in_array(strtolower($field), $excludedColumns, true)) {
-        $columns[] = $field;
-    }
-}
+$resultPegawai = mysqli_query($conn, $queryPegawai);
 
-// Mengambil data pegawai
-$result = mysqli_query($conn, "SELECT * FROM employees LIMIT 100");
-
-if (!$result) {
+if (!$resultPegawai) {
     die("Gagal mengambil data pegawai: " . mysqli_error($conn));
 }
 
 $pegawai = [];
 
-while ($row = mysqli_fetch_assoc($result)) {
+while ($row = mysqli_fetch_assoc($resultPegawai)) {
     $pegawai[] = $row;
 }
 
 $totalPegawai = count($pegawai);
 
 function aman($value) {
-    if ($value === null || $value === '') {
-        return '-';
+    return htmlspecialchars((string)($value ?? "-"), ENT_QUOTES, "UTF-8");
+}
+
+function tanggalIndonesia($tanggal) {
+    if (!$tanggal) {
+        return "-";
     }
 
-    return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
+    return date("d-m-Y", strtotime($tanggal));
 }
 ?>
 
@@ -197,6 +215,7 @@ function aman($value) {
             padding: 23px;
             border-radius: 15px;
             box-shadow: 0 4px 15px rgba(0,0,0,.03);
+            margin-bottom: 25px;
         }
 
         .content-header {
@@ -222,8 +241,71 @@ function aman($value) {
             font-size: 13px;
         }
 
-        .search:focus {
+        .search:focus,
+        .form-control:focus {
             border-color: #3979cf;
+            outline: none;
+        }
+
+        .btn {
+            display: inline-block;
+            border: none;
+            padding: 11px 17px;
+            border-radius: 8px;
+            background: #3979cf;
+            color: white;
+            font-size: 13px;
+            font-weight: bold;
+            cursor: pointer;
+            text-decoration: none;
+        }
+
+        .btn:hover {
+            background: #2865b5;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 17px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .form-group.full {
+            grid-column: 1 / -1;
+        }
+
+        .form-group label {
+            font-size: 13px;
+            font-weight: bold;
+            color: #52647e;
+        }
+
+        .form-control {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #e0e7f0;
+            border-radius: 8px;
+            font-size: 13px;
+            color: #26344a;
+            background: white;
+        }
+
+        textarea.form-control {
+            min-height: 90px;
+            resize: vertical;
+        }
+
+        .form-note {
+            color: #8995a8;
+            font-size: 12px;
+            line-height: 1.6;
+            margin-bottom: 17px;
         }
 
         .table-wrapper {
@@ -233,7 +315,7 @@ function aman($value) {
         table {
             width: 100%;
             border-collapse: collapse;
-            min-width: 650px;
+            min-width: 950px;
         }
 
         th, td {
@@ -259,19 +341,44 @@ function aman($value) {
             color: #8995a8;
         }
 
-        .notice {
-            margin-top: 18px;
-            padding: 13px 15px;
-            background: #fff0f6;
-            color: #a64e79;
+        .status {
+            display: inline-block;
+            padding: 6px 10px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: bold;
+        }
+
+        .status.aktif {
+            background: #e5f8ed;
+            color: #23834b;
+        }
+
+        .status.nonaktif {
+            background: #fff0f0;
+            color: #c34e4e;
+        }
+
+        .alert {
+            padding: 14px 17px;
             border-radius: 9px;
-            font-size: 12px;
-            line-height: 1.6;
+            margin-bottom: 20px;
+            font-size: 13px;
+        }
+
+        .alert.success {
+            background: #e5f8ed;
+            color: #23834b;
+        }
+
+        .alert.error {
+            background: #fff0f0;
+            color: #c34e4e;
         }
 
         .back {
             display: inline-block;
-            margin-top: 20px;
+            margin-top: 5px;
             color: #3979cf;
             text-decoration: none;
             font-size: 14px;
@@ -307,6 +414,14 @@ function aman($value) {
             .search {
                 width: 100%;
                 min-width: 0;
+            }
+
+            .form-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .form-group.full {
+                grid-column: auto;
             }
         }
     </style>
@@ -356,16 +471,121 @@ function aman($value) {
     <section class="intro">
         <h2>Manajemen Data Pegawai</h2>
         <p>
-            Halaman ini digunakan untuk melihat informasi pegawai
-            yang tersimpan dalam database SaVi Ride.
+            Pilih akun penyewa yang sudah terdaftar untuk dijadikan
+            karyawan SaVi Ride.
         </p>
     </section>
+
+    <?php if (($_GET["status"] ?? "") === "tambah_berhasil"): ?>
+        <div class="alert success">
+            Pegawai berhasil ditambahkan dan role akun sudah diubah menjadi karyawan.
+        </div>
+    <?php endif; ?>
 
     <section class="summary">
         <p>Total Data Pegawai</p>
         <h2><?= $totalPegawai ?></h2>
     </section>
 
+    <!-- FORM TAMBAH PEGAWAI -->
+    <section class="content">
+
+        <div class="content-header">
+            <h2>Tambah Pegawai</h2>
+        </div>
+
+        <p class="form-note">
+            Pilih akun penyewa aktif yang akan dijadikan karyawan.
+            Akun tersebut akan otomatis berubah role menjadi karyawan setelah disimpan.
+        </p>
+
+        <?php if (mysqli_num_rows($resultAkun) > 0): ?>
+
+            <form action="../actions/tambah_karyawan.php" method="POST">
+
+                <div class="form-grid">
+
+                    <div class="form-group full">
+                        <label for="id_user">Pilih Akun Penyewa</label>
+
+                        <select
+                            name="id_user"
+                            id="id_user"
+                            class="form-control"
+                            required
+                        >
+                            <option value="">-- Pilih Akun --</option>
+
+                            <?php while ($akun = mysqli_fetch_assoc($resultAkun)): ?>
+                                <option value="<?= (int)$akun["id_user"] ?>">
+                                    <?= aman($akun["nama"]) ?>
+                                    - <?= aman($akun["email"]) ?>
+                                    (<?= aman($akun["no_hp"]) ?>)
+                                </option>
+                            <?php endwhile; ?>
+
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="jabatan">Jabatan</label>
+
+                        <input
+                            type="text"
+                            name="jabatan"
+                            id="jabatan"
+                            class="form-control"
+                            placeholder="Contoh: Karyawan Operasional"
+                            required
+                        >
+                    </div>
+
+                    <div class="form-group">
+                        <label for="tanggal_mulai_kerja">Tanggal Mulai Kerja</label>
+
+                        <input
+                            type="date"
+                            name="tanggal_mulai_kerja"
+                            id="tanggal_mulai_kerja"
+                            class="form-control"
+                            max="<?= date('Y-m-d') ?>"
+                            required
+                        >
+                    </div>
+
+                    <div class="form-group full">
+                        <label for="alamat">Alamat</label>
+
+                        <textarea
+                            name="alamat"
+                            id="alamat"
+                            class="form-control"
+                            placeholder="Masukkan alamat pegawai"
+                            required
+                        ></textarea>
+                    </div>
+
+                    <div class="form-group full">
+                        <button type="submit" class="btn">
+                            + Simpan Pegawai
+                        </button>
+                    </div>
+
+                </div>
+
+            </form>
+
+        <?php else: ?>
+
+            <div class="alert error">
+                Belum ada akun penyewa aktif yang bisa dipilih.
+            </div>
+
+        <?php endif; ?>
+
+    </section>
+
+    <!-- DAFTAR PEGAWAI -->
     <section class="content">
 
         <div class="content-header">
@@ -375,7 +595,7 @@ function aman($value) {
                 type="text"
                 id="searchPegawai"
                 class="search"
-                placeholder="Cari data pegawai..."
+                placeholder="Cari nama, email, atau jabatan..."
             >
         </div>
 
@@ -385,10 +605,14 @@ function aman($value) {
                 <thead>
                     <tr>
                         <th>No.</th>
-
-                        <?php foreach ($columns as $column): ?>
-                            <th><?= aman($column) ?></th>
-                        <?php endforeach; ?>
+                        <th>Nama</th>
+                        <th>Email</th>
+                        <th>No. HP</th>
+                        <th>Jabatan</th>
+                        <th>Alamat</th>
+                        <th>Tanggal Mulai</th>
+                        <th>Status Kerja</th>
+                        <th>Status Akun</th>
                     </tr>
                 </thead>
 
@@ -399,17 +623,31 @@ function aman($value) {
                         <?php foreach ($pegawai as $i => $item): ?>
                             <tr>
                                 <td><?= $i + 1 ?></td>
+                                <td><?= aman($item["nama"]) ?></td>
+                                <td><?= aman($item["email"]) ?></td>
+                                <td><?= aman($item["no_hp"]) ?></td>
+                                <td><?= aman($item["jabatan"]) ?></td>
+                                <td><?= aman($item["alamat"]) ?></td>
+                                <td><?= tanggalIndonesia($item["tanggal_mulai_kerja"]) ?></td>
 
-                                <?php foreach ($columns as $column): ?>
-                                    <td><?= aman($item[$column] ?? null) ?></td>
-                                <?php endforeach; ?>
+                                <td>
+                                    <span class="status <?= aman($item["status_kerja"]) ?>">
+                                        <?= aman(ucfirst($item["status_kerja"])) ?>
+                                    </span>
+                                </td>
+
+                                <td>
+                                    <span class="status <?= aman($item["status_akun"]) ?>">
+                                        <?= aman(ucfirst($item["status_akun"])) ?>
+                                    </span>
+                                </td>
                             </tr>
                         <?php endforeach; ?>
 
                     <?php else: ?>
 
                         <tr>
-                            <td colspan="<?= count($columns) + 1 ?>" class="empty">
+                            <td colspan="9" class="empty">
                                 Belum ada data pegawai.
                             </td>
                         </tr>
@@ -419,12 +657,6 @@ function aman($value) {
                 </tbody>
             </table>
 
-        </div>
-
-        <div class="notice">
-            Catatan: Halaman ini masih berfungsi untuk melihat data.
-            Fitur tambah, ubah, dan hapus pegawai akan disambungkan
-            setelah struktur tabel dan proses backend dikonfirmasi.
         </div>
 
     </section>
